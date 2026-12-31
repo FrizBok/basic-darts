@@ -1,4 +1,5 @@
 // Dartboard als Trefferkarte: je dunkler ein Feld, desto öfter getroffen.
+import { t } from './i18n.js';
 import { el, svg } from './common.js';
 import { ORDER } from './vision.js';
 
@@ -7,15 +8,15 @@ const wedge = (deg, r0, r1) => `M${pt(deg - 9, r0)}A${r0} ${r0} 0 0 1 ${pt(deg +
 
 export function hitMap(hits) {
   const max = Math.max(1, ...Object.values(hits).flatMap((h) => Object.values(h)));
-  const note = el('p', { class: 'map-note', role: 'status' }, 'Tippe ein Feld an, um die Treffer zu sehen.');
+  const note = el('p', { class: 'map-note', role: 'status' }, t('Tippe ein Feld an, um die Treffer zu sehen.'));
   const field = (shape, name, count) => {
     shape.style.setProperty('--heat', `${count ? 14 + 86 * Math.sqrt(count / max) : 0}%`);
-    const show = () => { note.textContent = `${name}: ${count} ${count === 1 ? 'Treffer' : 'Treffer'}`; };
+    const show = () => { note.textContent = t('{name}: {n} Treffer', { name, n: count }); };
     shape.addEventListener('pointerenter', show); shape.addEventListener('click', show);
     shape.append(svg('title', {}, `${name}: ${count}`));
     return shape;
   };
-  const root = svg('svg', { viewBox: '-205 -205 410 410', class: 'hit-map', role: 'img', 'aria-label': 'Trefferkarte des Dartboards' });
+  const root = svg('svg', { viewBox: '-205 -205 410 410', class: 'hit-map', role: 'img', 'aria-label': t('Trefferkarte des Dartboards') });
   ORDER.forEach((n, i) => {
     const a = i * 18, h = hits[n];
     // Ringe sind breiter als auf dem echten Board, damit man sie mit dem Finger trifft.

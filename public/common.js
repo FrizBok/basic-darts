@@ -1,4 +1,6 @@
 // Gemeinsames für Eingabe, Anzeige und Kamera.
+import { locale, t, translate } from './i18n.js';
+
 export function el(tag, props = {}, ...children) {
   const node = document.createElementNS(props.svg ? 'http://www.w3.org/2000/svg' : 'http://www.w3.org/1999/xhtml', tag);
   for (const [k, v] of Object.entries(props)) {
@@ -10,13 +12,13 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 export const svg = (tag, props, ...children) => el(tag, { ...props, svg: true }, ...children);
-export const num = (v, digits = 1) => (v === null || v === undefined ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits }));
+export const num = (v, digits = 1) => (v === null || v === undefined ? '–' : v.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }));
 export const dartName = (d) => !d ? '' : d.m === 0 ? '0' : d.n === 25 ? (d.m === 2 ? 'Bull' : '25') : `${['', 'D', 'T'][d.m - 1]}${d.n}`;
-export const COLORS = { rot: 'Rot', blau: 'Blau', gruen: 'Grün', lila: 'Lila', orange: 'Orange', gold: 'Gold' };
-export const LEVELS = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
+export const COLORS = { rot: t('Rot'), blau: t('Blau'), gruen: t('Grün'), lila: t('Lila'), orange: t('Orange'), gold: t('Gold') };
+export const LEVELS = { leicht: t('Leicht'), mittel: t('Mittel'), schwer: t('Schwer') };
 export function gameName({ type, config }) {
-  if (type === 'checkout') return `Training ${LEVELS[config.level]}, ${config.rounds} Runden`;
-  const legs = config.legs > 1 ? `, ${config.legs} Legs zum Sieg` : '';
+  if (type === 'checkout') return t('Training {level}, {n} Runden', { level: LEVELS[config.level], n: config.rounds });
+  const legs = config.legs > 1 ? t(', {n} Legs zum Sieg', { n: config.legs }) : '';
   return type === 'x01' ? `${config.start} ${{ single: 'Single', double: 'Double', master: 'Master' }[config.out]} out${legs}`
     : `Cricket${config.mode === 'cutthroat' ? ' Cut-throat' : ''}${legs}`;
 }
@@ -24,7 +26,7 @@ export function gameName({ type, config }) {
 /** Anmeldung abgelaufen: zur Anmeldeseite und danach hierher zurück. */
 const toLogin = () => { location.href = `/anmelden?ziel=${encodeURIComponent(location.pathname + location.search)}`; };
 
-// Jedes Gerät gehört zu einem Board. Der QR-Code auf dem iPad bringt es als ?board=2 mit.
+// Jedes Gerät gehört zu einem Board. Der QR-Code auf dem Tablet bringt es als ?board=2 mit.
 const asked = new URLSearchParams(location.search).get('board');
 if (asked) { localStorage.board = asked; history.replaceState(null, '', location.pathname); }
 
@@ -35,10 +37,10 @@ function build() {
   const { rev, boards, ...rest } = raw;
   if (boards.length === 1) localStorage.board = boards[0].id;
   const own = boards.find((b) => b.id === localStorage.board) ?? null;
-  return { ...rest, color: own?.color ?? rest.color, board: own && { id: own.id, name: own.name, sound: own.sound }, match: own?.match ?? null,
-    boards: boards.map(({ id, name, color, sound, match }) => {
+  return { ...rest, color: own?.color ?? rest.color, board: own && { id: own.id, name: own.name, sound: own.sound, voice: own.voice }, match: own?.match ?? null,
+    boards: boards.map(({ id, name, color, sound, voice, match }) => {
       const busy = match && !match.finished ? match.players.filter((p, i) => !match.places.includes(i)) : null;
-      return { id, name, color, sound, playing: busy?.map((p) => p.name) ?? null, taken: busy?.map((p) => p.id) ?? [] };
+      return { id, name, color, sound, voice, playing: busy?.map((p) => p.name) ?? null, taken: busy?.map((p) => p.id) ?? [] };
     }) };
 }
 function refresh() {
@@ -79,7 +81,7 @@ export function live(fn) {
   connect();
   setInterval(() => { if (Date.now() - lastSign > 12000) { offline(true); connect(); } }, 3000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) connect(); });
-  document.body.append(el('p', { class: 'offline-note', role: 'status' }, 'Keine Verbindung zum Server. Neuer Versuch läuft.'));
+  document.body.append(el('p', { class: 'offline-note', role: 'status' }, t('Keine Verbindung zum Server. Neuer Versuch läuft.')));
 }
 
 // Anfragen laufen streng nacheinander, damit schnelle Tipper die Reihenfolge behalten.
@@ -87,10 +89,10 @@ let queue = Promise.resolve();
 export function send(method, path, body = {}) {
   const run = queue.then(async () => {
     const res = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-      .catch(() => { throw new Error('Der Server ist nicht erreichbar'); });
+      .catch(() => { throw new Error(t('Der Server ist nicht erreichbar')); });
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) toLogin();
-    if (!res.ok) throw new Error(data.error ?? 'Das hat nicht geklappt');
+    if (!res.ok) throw new Error(translate(data.error ?? t('Das hat nicht geklappt')));
     accept(data.state);
     return data;
   });
@@ -110,7 +112,7 @@ export const act = (...args) => send(...args).catch((e) => { toast(e.message); r
 
 /** Liste aller Boards zum Antippen */
 export const boardList = (s, pick) => el('div', { class: 'board-list' }, s.boards.map((b) => el('button', { type: 'button', 'aria-pressed': String(b.id === s.board?.id),
-  onclick: () => pick(b.id) }, el('strong', {}, b.name), el('span', {}, b.playing ? b.playing.join(', ') : 'frei'))));
+  onclick: () => pick(b.id) }, el('strong', {}, b.name), el('span', {}, b.playing ? b.playing.join(', ') : t('frei')))));
 
 /** Bildschirm wach halten. Safari erlaubt das nur über HTTPS. */
 export function stayAwake() {
@@ -138,14 +140,14 @@ export function confirmButton(label, sure, run, cls = 'plain') {
   } }, label);
   return b;
 }
-export const trainingResult = (m) => (m.players.length === 1 ? `${m.players[0].hits} von ${m.config.rounds} geschafft`
-  : m.winner === null ? 'Unentschieden' : `${m.players[m.winner].name} gewinnt`);
+export const trainingResult = (m) => (m.players.length === 1 ? t('{n} von {total} geschafft', { n: m.players[0].hits, total: m.config.rounds })
+  : m.winner === null ? t('Unentschieden') : t('{name} gewinnt', { name: m.players[m.winner].name }));
 /** Platz eines Spielers, der schon fertig ist, sonst null */
-export const placeOf = (m, i) => (m.places.includes(i) ? `${m.places.indexOf(i) + 1}. Platz` : null);
+export const placeOf = (m, i) => (m.places.includes(i) ? t('{n}. Platz', { n: m.places.indexOf(i) + 1 }) : null);
 /** Bisherige Rangliste. Ist nur noch einer übrig, steht auch sein Platz fest. */
 export const ranking = (m) => {
   const open = m.players.map((p, i) => i).filter((i) => !m.places.includes(i));
-  return el('ol', { class: 'ranking' }, [...m.places, ...(open.length === 1 ? open : [])].map((i, k) => el('li', {}, el('span', {}, `${k + 1}.`), m.players[i].name, m.type === 'checkout' && el('small', {}, `${m.players[i].hits} von ${m.config.rounds}`))));
+  return el('ol', { class: 'ranking' }, [...m.places, ...(open.length === 1 ? open : [])].map((i, k) => el('li', {}, el('span', {}, `${k + 1}.`), m.players[i].name, m.type === 'checkout' && el('small', {}, t('{n} von {total}', { n: m.players[i].hits, total: m.config.rounds })))));
 };
 export function markSymbol(count) {
   const g = svg('svg', { viewBox: '0 0 40 40', class: 'mark', 'aria-hidden': 'true' });

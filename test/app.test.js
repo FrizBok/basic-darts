@@ -240,3 +240,16 @@ test('Ansagen lassen sich pro Board einstellen, Training und Vergleich kommen ü
   assert.equal((await call('GET', '/api/stats')).body.matches[0].players[0].hits, 0);
   assert.equal((await call('POST', '/api/boards/1/match/rematch')).status, 200);
 });
+
+test('Stimme pro Board, Ansagen als WAV, ohne Modell eine klare Absage', async (t) => {
+  const speech = { valid: (text) => text === 'Sechzig!', get: async () => Buffer.from('RIFF'), close() {} };
+  const { base, call } = await boot(t, undefined, { speech });
+  assert.equal((await call('GET', '/api/state')).body.boards[0].voice, 'frau');
+  assert.equal((await call('PATCH', '/api/boards/1', { voice: 'mann' })).status, 200);
+  assert.equal((await call('PATCH', '/api/boards/1', { voice: 'constructor' })).status, 400);
+  assert.equal((await call('GET', '/api/state')).body.boards[0].voice, 'mann');
+  const res = await fetch(`${base}/api/voice?voice=mann&lang=de&text=Sechzig!`);
+  assert.equal(res.headers.get('content-type'), 'audio/wav'); assert.equal(await res.text(), 'RIFF');
+  assert.equal((await fetch(`${base}/api/voice?voice=mann&lang=de&text=x`)).status, 400);
+  assert.equal((await fetch(`${(await boot(t)).base}/api/voice?voice=mann&lang=de&text=Sechzig!`)).status, 503);
+});

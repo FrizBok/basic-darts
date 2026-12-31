@@ -287,3 +287,5 @@ select { font: inherit; font-weight: 700; color: var(--on-strong); background: v
 .sound-tag { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 12px; min-height: 44px; padding: 0 16px; border-radius: 22px; font-weight: 700; font-size: 1.1rem; background: var(--signal); color: var(--on-signal); z-index: 2; }
 .call .long { font-size: min(21vw, 60vh); }
 .bar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 12px; }
+.idle .plain { font-size: 1.2rem; margin-top: 20px; color: inherit; }
+.choice .plain { margin-top: 10px; }

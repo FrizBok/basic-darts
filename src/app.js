@@ -4,6 +4,7 @@ import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { applyDart, createMatch, derive, fix, goOn, next, undo } from './engine.js';
+import { VOICES } from './speech.js';
 import { duels, playerStats } from './stats.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -37,11 +38,11 @@ export function cleanPublicUrl(raw = '') {
   return url.origin;
 }
 
-export function createApp({ store, ports, tls = null, publicHost = '', publicUrl = '', auth = null }) {
+export function createApp({ store, ports, tls = null, publicHost = '', publicUrl = '', auth = null, speech = null }) {
   const { base, matches } = store;
   const files = loadPublic();
   const pages = { '/': '/index.html', '/anzeige': '/anzeige.html', '/kamera': '/kamera.html', '/anmelden': '/anmelden.html' };
-  const open = (path) => ['/anmelden', '/anmelden.js', '/style.css', '/icon.png', '/manifest.webmanifest'].includes(path) || path.startsWith('/fonts/');
+  const open = (path) => ['/anmelden', '/anmelden.js', '/i18n.js', '/style.css', '/icon.png', '/manifest.webmanifest'].includes(path) || path.startsWith('/fonts/');
   const clients = new Set();
   const nameOf = (id) => base.players.find((p) => p.id === id)?.name ?? 'Unbekannt';
   // Jedes Board hat höchstens ein laufendes Spiel. Ältere Spiele ohne Angabe gehören zu Board 1.
@@ -65,7 +66,7 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
     rev,
     color: base.color,
     players: base.players.filter((p) => !p.archived).map(({ id, name }) => ({ id, name })),
-    boards: base.boards.map((b) => ({ id: b.id, name: b.name, color: colorOf(b), sound: b.sound ?? 'aus', match: view(active(b.id)) })),
+    boards: base.boards.map((b) => ({ id: b.id, name: b.name, color: colorOf(b), sound: b.sound ?? 'aus', voice: b.voice ?? 'frau', match: view(active(b.id)) })),
     info: { version, login: Boolean(auth), url: publicUrl || null, host: publicHost || tls?.lanHost || null, http: ports.http, https: ports.https },
   });
   const publish = () => { rev += 1; const data = `data: ${JSON.stringify(snapshot())}\n\n`; for (const c of clients) c.write(data); };
@@ -135,7 +136,9 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
       const name = body.name === undefined ? b.name : checkName(body.name, id, base.boards);
       if (body.color !== undefined && !COLORS.includes(body.color)) fail(400, 'Diese Farbe gibt es nicht');
       if (body.sound !== undefined && !SOUNDS.includes(body.sound)) fail(400, 'Diese Ansage gibt es nicht');
+      if (body.voice !== undefined && !Object.hasOwn(VOICES, body.voice)) fail(400, 'Diese Stimme gibt es nicht');
       if (body.sound) b.sound = body.sound;
+      if (body.voice) b.voice = body.voice;
       b.name = name; b.color = body.color ?? colorOf(b); store.saveBase();
       return b;
     },
@@ -233,6 +236,14 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
         res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' });
         return res.end(svg);
       }
+      if (path === '/api/voice') {
+        const [text, voice, lang] = ['text', 'voice', 'lang'].map((k) => url.searchParams.get(k));
+        if (!speech) fail(503, 'Diese Ansage ist gerade nicht möglich');
+        if (!speech.valid(text, voice, lang)) fail(400, 'Ungültige Anfrage');
+        const wav = await speech.get(text, voice, lang).catch((e) => { console.error('Ansage:', e.message); return fail(503, 'Diese Ansage ist gerade nicht möglich'); });
+        res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': wav.length, 'cache-control': 'private, max-age=2592000' });
+        return res.end(wav);
+      }
       if (path === '/zertifikat' && tls) {
         res.writeHead(200, { 'content-type': 'application/x-x509-ca-cert', 'content-disposition': 'attachment; filename="basic-darts.crt"' });
         return res.end(tls.ca);
@@ -261,5 +272,5 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
       if (!res.headersSent) json(e.status ?? 400, { error: e.message }); else res.end();
     }
   }
-  return { handle, snapshot, close: () => { clearInterval(beat); for (const c of clients) c.end(); } };
+  return { handle, snapshot, close: () => { speech?.close(); clearInterval(beat); for (const c of clients) c.end(); } };
 }

@@ -1,14 +1,15 @@
 import { checkoutTiles } from './checkout.js';
 import { boardList, chooseBoard, dartName, el, gameName, live, markSymbol, num, placeOf, ranking, stayAwake, toast, trainingResult } from './common.js';
-import { canSpeak, hush, phrase, speak } from './voice.js';
+import { chooseLang, lang, LANGS, t } from './i18n.js';
+import { createPlayer, line, phrase, upcoming } from './voice.js';
 
 const root = document.querySelector('main'), call = document.querySelector('.call');
 let before = null, callTimer, choosing = false;
 
 const slots = (m) => el('ol', { class: 'slots' }, [0, 1, 2].map((i) =>
   el('li', { class: m.visit[i] ? 'thrown' : '' }, m.visit[i] ? dartName(m.visit[i]) : '')));
-const legs = (m, p) => m.config.legs > 1 && el('p', { class: 'legs', 'aria-label': `${p.legs} Legs` }, Array.from({ length: m.config.legs }, (_, l) => el('i', { class: l < p.legs ? 'won' : '' })));
-const facts = (p) => el('p', { class: 'facts' }, `Average ${num(p.average)}${p.lastVisit ? `, zuletzt ${p.lastVisit.bust ? 'überworfen' : p.lastVisit.score}` : ''}`);
+const legs = (m, p) => m.config.legs > 1 && el('p', { class: 'legs', 'aria-label': t('{n} Legs', { n: p.legs }) }, Array.from({ length: m.config.legs }, (_, l) => el('i', { class: l < p.legs ? 'won' : '' })));
+const facts = (p) => el('p', { class: 'facts' }, `${t('Average {v}', { v: num(p.average) })}${p.lastVisit ? t(', zuletzt {v}', { v: p.lastVisit.bust ? t('überworfen') : p.lastVisit.score }) : ''}`);
 const panel = (m, p, on, place = null) => el('section', { class: `player ${on ? 'on' : ''}` },
   el('header', {}, el('h2', {}, p.name), legs(m, p)),
   el('p', { class: `rest ${place ? 'placed' : ''}` }, place ?? String(p.remaining)),
@@ -25,8 +26,8 @@ function training(m) {
   const p = m.players[m.current];
   return el('div', { class: 'boards crowd' },
     el('section', { class: 'player on' }, el('header', {}, el('h2', {}, p.name)), el('p', { class: 'rest' }, String(p.remaining)), checkoutTiles(p.checkout), slots(m)),
-    el('div', { class: 'line-up' }, el('p', { class: 'round' }, `Runde ${m.leg} von ${m.config.rounds}`),
-      el('p', {}, 'Geschafft'),
+    el('div', { class: 'line-up' }, el('p', { class: 'round' }, t('Runde {n} von {total}', { n: m.leg, total: m.config.rounds })),
+      el('p', {}, t('Geschafft')),
       el('ol', {}, m.players.map((o, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, o.name), el('strong', {}, String(o.hits)))))));
 }
 function cricket(m) {
@@ -34,7 +35,7 @@ function cricket(m) {
     el('thead', {}, el('tr', {}, el('td', {}), m.players.map((p, i) => el('th', { class: i === m.current ? 'on' : '', scope: 'col' }, el('span', {}, p.name), el('strong', {}, String(p.points)), legs(m, p), placeOf(m, i) && el('small', {}, placeOf(m, i)))))),
     el('tbody', {}, [20, 19, 18, 17, 16, 15, 25].map((n) => el('tr', { class: m.players.every((p) => p.marks[n] >= 3) ? 'dead' : '' },
       el('th', { scope: 'row' }, n === 25 ? 'Bull' : String(n)),
-      m.players.map((p, i) => el('td', { class: i === m.current ? 'on' : '', 'aria-label': `${p.marks[n]} Treffer` }, markSymbol(p.marks[n])))))),
+      m.players.map((p, i) => el('td', { class: i === m.current ? 'on' : '', 'aria-label': t('{n} Treffer', { n: p.marks[n] }) }, markSymbol(p.marks[n])))))),
     el('tfoot', {}, el('tr', {}, el('td', {}), m.players.map((p, i) => el('td', { class: i === m.current ? 'on' : '' }, i === m.current && !m.finished ? slots(m) : '')))));
 }
 
@@ -44,10 +45,11 @@ async function idle(state) {
   if (before !== state || state.match || choosing) return;
   const known = !/^(localhost|127\.)/.test(location.hostname) || state.info.host || state.info.url;
   root.replaceChildren(el('div', { class: 'idle' },
-    el('section', {}, el('h1', {}, state.boards.length > 1 ? `${state.board.name} ist bereit` : 'Bereit für das nächste Spiel'),
-      known ? [el('p', {}, 'Scanne den Code mit dem iPhone und starte dort ein Spiel.'), el('img', { src: `/api/qr.svg?board=${state.board.id}`, alt: 'QR-Code zur Eingabe', class: 'qr' })]
-        : el('p', {}, `Öffne diese Seite über die Heimnetz-Adresse des Computers, zum Beispiel http://192.168.178.20:${state.info.http}, dann erscheint hier ein QR-Code.`)),
-    ranked.length > 0 && el('section', { class: 'rank' }, el('h2', {}, 'Bester Average'), el('ol', {}, ranked.map((p) => el('li', {}, el('span', {}, p.name), el('strong', {}, num(p.stats.x01.average))))))));
+    el('section', {}, el('h1', {}, state.boards.length > 1 ? t('{name} ist bereit', { name: state.board.name }) : t('Bereit für das nächste Spiel')),
+      known ? [el('p', {}, t('Scanne den Code mit dem Handy und starte dort ein Spiel.')), el('img', { src: `/api/qr.svg?board=${state.board.id}`, alt: t('QR-Code zur Eingabe'), class: 'qr' })]
+        : el('p', {}, t('Öffne diese Seite über die Heimnetz-Adresse des Computers, zum Beispiel http://192.168.178.20:{port}, dann erscheint hier ein QR-Code.', { port: state.info.http })),
+      el('button', { type: 'button', class: 'plain', onclick: () => chooseLang(lang === 'de' ? 'en' : 'de') }, LANGS[lang === 'de' ? 'en' : 'de'])),
+    ranked.length > 0 && el('section', { class: 'rank' }, el('h2', {}, t('Bester Average')), el('ol', {}, ranked.map((p) => el('li', {}, el('span', {}, p.name), el('strong', {}, num(p.stats.x01.average))))))));
 }
 
 function shout(text, small) {
@@ -67,14 +69,19 @@ function announce(m, old) {
   else if (m.type === 'x01' && v.score >= 100) shout(String(v.score), name);
 }
 
-// Safari spricht erst, nachdem jemand das iPad einmal berührt hat. Das gilt nach jedem Laden neu.
+// Safari gibt Ton erst frei, nachdem jemand das Tablet berührt hat. Das gilt nach jedem Laden neu.
 const mute = document.querySelector('.sound-tag');
-let unlocked = false;
+const showMute = () => { mute.hidden = player.ready || (before?.board?.sound ?? 'aus') === 'aus'; };
+const player = createPlayer(lang, showMute);
 mute.addEventListener('click', () => {
-  if (!canSpeak()) { toast('Dieses Gerät kann keine Ansagen sprechen'); return; }
-  unlocked = true; mute.hidden = true;
-  speak('Ansagen sind an');
+  player.unlock().then(() => {
+    showMute();
+    if (!player.ready) { toast('Dieses Gerät kann keine Ansagen sprechen'); return; }
+    player.say([line(lang, 'ready')], before.board.voice);
+    player.prepare(upcoming(before.match, before.board.sound, lang), before.board.voice);
+  }, () => toast('Dieses Gerät kann keine Ansagen sprechen'));
 });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) player.wake(); });
 
 // Nur bei mehreren Boards: kleiner Name in der Ecke, antippen zum Wechseln.
 const tag = document.querySelector('.board-tag');
@@ -84,25 +91,26 @@ function draw(state) {
   const m = state.match;
   if (state.boards.length < 2) choosing = false; else if (!state.board) choosing = true;
   tag.hidden = state.boards.length < 2 || !state.board;
-  tag.textContent = choosing ? 'Schließen' : state.board?.name ?? '';
+  tag.textContent = choosing ? t('Schließen') : state.board?.name ?? '';
   if (choosing) {
-    root.replaceChildren(el('div', { class: 'choose' }, el('h1', {}, 'Welches Board zeigt dieses iPad?'), boardList(state, (id) => { choosing = false; chooseBoard(id); draw(before); })));
+    root.replaceChildren(el('div', { class: 'choose' }, el('h1', {}, t('Welches Board zeigt dieses Tablet?')), boardList(state, (id) => { choosing = false; chooseBoard(id); draw(before); })));
     return;
   }
   if (!m) { idle(state); return; }
   root.replaceChildren({ x01, cricket, checkout: training }[m.type](m),
-    m.finished ? el('div', { class: 'winner' }, m.type === 'checkout' ? [el('h1', { class: 'long' }, trainingResult(m)), m.players.length > 1 && ranking(m)] : m.places.length > 1 ? ranking(m) : [el('h1', {}, m.players[m.winner].name), el('p', {}, 'gewinnt das Spiel')]) : '');
+    m.finished ? el('div', { class: 'winner' }, m.type === 'checkout' ? [el('h1', { class: 'long' }, trainingResult(m)), m.players.length > 1 && ranking(m)] : m.places.length > 1 ? ranking(m) : [el('h1', {}, m.players[m.winner].name), el('p', {}, t('gewinnt das Spiel'))]) : '');
 }
 live((state) => {
   const old = before?.match;
   before = state;
-  const sound = state.board?.sound ?? 'aus';
-  mute.hidden = unlocked || sound === 'aus';
+  const sound = state.board?.sound ?? 'aus', voice = state.board?.voice;
+  showMute();
   draw(state);
   if (state.match && !choosing) {
     announce(state.match, old);
-    const text = unlocked && phrase(state.match, old, sound);
-    if (text) speak(text); else if (sound === 'aus' || (old && state.match.throws < old.throws)) hush();
+    const texts = player.ready && phrase(state.match, old, sound, lang);
+    if (texts) player.say(texts, voice); else if (sound === 'aus' || (old && state.match.throws < old.throws)) player.hush();
+    if (player.ready) player.prepare(upcoming(state.match, sound, lang), voice);
   } else call.classList.remove('show');
 });
 stayAwake();

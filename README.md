@@ -1,8 +1,8 @@
 # Basic Darts
 
-Darts-Zähler für zu Hause: Du tippst auf dem iPhone, der Punktestand steht auf dem iPad. Läuft als ein Docker-Container im eigenen Netz, ohne Benutzerkonten und ohne Internet.
+Darts-Zähler für zu Hause: Du tippst auf dem Handy, der Punktestand steht auf dem Tablet. Läuft als ein Docker-Container im eigenen Netz, ohne Benutzerkonten und ohne Internet.
 
-![Anzeige auf dem iPad](docs/anzeige-x01.png)
+![Anzeige auf dem Tablet](docs/anzeige-x01.png)
 
 ## Starten
 
@@ -16,19 +16,21 @@ docker compose up -d --build
 
 Danach ist das Tool unter `http://<IP-des-Computers>:8080` erreichbar. Die IP zeigt unter Windows `ipconfig` (IPv4-Adresse). Alle Geräte müssen im selben WLAN sein. Fragt die Windows-Firewall, erlaube den Zugriff für private Netzwerke.
 
-1. **iPad:** `http://<IP>:8080/anzeige` öffnen. Dort erscheint ein QR-Code.
-2. **iPhone:** QR-Code scannen, Spieler anlegen, Spiel starten.
+1. **Tablet:** `http://<IP>:8080/anzeige` öffnen. Dort erscheint ein QR-Code.
+2. **Handy:** QR-Code scannen, Spieler anlegen, Spiel starten.
 
-Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Safari-Leiste. Damit das iPad über HTTP nicht einschläft, stell unter Einstellungen, Anzeige & Helligkeit die automatische Sperre auf „Nie“. Über HTTPS hält die Seite den Bildschirm selbst wach.
+Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Browserleiste. Damit das Tablet über HTTP nicht einschläft, schalte in seinen Einstellungen die automatische Sperre aus. Über HTTPS hält die Seite den Bildschirm selbst wach.
 
 ## Was es kann
 
 - **X01:** 101, 301, 501, 701 mit Single, Double oder Master out, Single oder Double in, Legs, Checkout als einzelne Kacheln unter der Punktzahl
 - **Cricket:** Standard und Cut-throat, mit Legs
 - **Checkout-Training:** Jede Runde ein vorgegebener Rest (leicht bis 60, mittel bis 100, schwer bis 170), drei Darts zum Ausmachen, allein oder zu mehreren
-- **Ansagen:** Das iPad spricht Punkte und auf Wunsch den Rest, pro Board unter „Mehr“ einstellbar. Nach jedem Laden der Anzeige einmal „Ansagen einschalten“ antippen, vorher erlaubt Safari keinen Ton
+- **Ansagen:** Das Tablet spricht Punkte und auf Wunsch den Rest, pro Board unter „Mehr“ einstellbar. Nach jedem Laden der Anzeige einmal „Ansagen einschalten“ antippen, vorher erlaubt der Browser keinen Ton
+- **Stimmen:** Frau oder Mann, pro Board. Der Server spricht selbst (Supertonic 3, Lizenz OpenRAIL-M), ohne Cloud-Dienst. Das braucht rund 300 MB Arbeitsspeicher, sobald die Ansagen an sind. Zahlen werden einmal vorab erzeugt und gespeichert
+- **Sprache:** Deutsch oder Englisch, auf jedem Gerät für sich unter „Mehr“, auf dem Tablet auf der Startseite der Anzeige. Die Ansagen folgen der Sprache des Tablets
 - **Bestenliste und Vergleich:** Siege, Average, 180er, höchster Checkout, bestes Leg, Trainingsquote und direkter Vergleich zweier Spieler
-- Mehrere Boards mit eigenen Spielen gleichzeitig, jedes iPad zeigt sein Board
+- Mehrere Boards mit eigenen Spielen gleichzeitig, jedes Tablet zeigt sein Board
 - Ist einer fertig, könnt ihr wählen: Die übrigen spielen um die weiteren Plätze weiter, oder ihr hört auf. Sieg und gewonnenes Leg zählen nur für Platz 1
 - 1 bis 8 Spieler je Spiel, Zurück, Korrigieren des letzten Darts (im Menü), Revanche
 - Jede Eingabe und jedes Zurück erscheint sofort auf allen Geräten
@@ -45,14 +47,14 @@ Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Safari-L
 
 Unter „Mehr“ fügst du Boards hinzu und benennst sie. An jedem Board läuft ein eigenes Spiel.
 
-- **iPad:** Beim ersten Öffnen von `/anzeige` das Board antippen. Das iPad merkt es sich und zeigt danach jedes neue Spiel an diesem Board. Wechseln geht über den Namen oben rechts. Fest verlinken kannst du es mit `/anzeige?board=2`.
-- **iPhone:** Den QR-Code auf dem iPad scannen, dann gehört es zum selben Board. Von Hand geht es im Spiel über „Menü“ und „Board wechseln“.
+- **Tablet:** Beim ersten Öffnen von `/anzeige` das Board antippen. Das Tablet merkt es sich und zeigt danach jedes neue Spiel an diesem Board. Wechseln geht über den Namen oben rechts. Fest verlinken kannst du es mit `/anzeige?board=2`.
+- **Handy:** Den QR-Code auf dem Tablet scannen, dann gehört es zum selben Board. Von Hand geht es im Spiel über „Menü“ und „Board wechseln“.
 
 Gibt es nur ein Board, taucht die Auswahl nirgends auf. Jedes Board hat seine eigene Farbe, wählbar unter „Mehr“. Spieler und Statistik gelten für alle Boards.
 
 ## Kamera am Board (experimentell)
 
-Ein iPhone auf einem Stativ erkennt die Darts und trägt sie ein. Öffne dafür in der App „Mehr“ und dann „Kamera am Board“.
+Ein Handy auf einem Stativ erkennt die Darts und trägt sie ein. Öffne dafür in der App „Mehr“ und dann „Kamera am Board“.
 
 1. Etwa einen Meter vor dem Board aufstellen, **schräg von der Seite oder von unten**. Von vorn verdeckt der Dart seine eigene Spitze.
 2. Darts ziehen, „Board suchen“ tippen und prüfen, ob das Netz auf den Drähten liegt. Sonst die vier Punkte verschieben.
@@ -67,9 +69,9 @@ Grenzen:
 
 ### Zertifikat
 
-Safari gibt die Kamera nur über HTTPS frei. Der Container stellt sich dafür selbst ein Zertifikat aus, vor dem Safari warnt. „Details einblenden“ und „diese Website öffnen“ genügt.
+Der Browser gibt die Kamera nur über HTTPS frei. Der Container stellt sich dafür selbst ein Zertifikat aus, vor dem Safari warnt. „Details einblenden“ und „diese Website öffnen“ genügt.
 
-Ohne Warnung geht es so: `http://<IP>:8080/zertifikat` auf dem iPhone öffnen, das Profil unter Einstellungen, Allgemein, VPN & Geräteverwaltung installieren und danach unter Allgemein, Info, Zertifikatsvertrauenseinstellungen einschalten. Der private Schlüssel dazu liegt nur im Datenspeicher deines Containers. Wer ihn hat, könnte sich gegenüber deinem iPhone als beliebige Website ausgeben, also gib den Datenspeicher nicht weiter.
+Ohne Warnung geht es so: `http://<IP>:8080/zertifikat` auf dem iPhone öffnen, das Profil unter Einstellungen, Allgemein, VPN & Geräteverwaltung installieren und danach unter Allgemein, Info, Zertifikatsvertrauenseinstellungen einschalten. Der private Schlüssel dazu liegt nur im Datenspeicher deines Containers. Wer ihn hat, könnte sich gegenüber deinem Handy als beliebige Website ausgeben, also gib den Datenspeicher nicht weiter.
 
 ## Eigene Domain über nginx
 
@@ -98,7 +100,7 @@ BIND_ADDRESS=172.17.0.1
 
 Docker öffnet Ports sonst für das ganze Internet, auch an einer Firewall wie `ufw` vorbei. Mit der Zeile kommt nur noch der Proxy auf demselben Server heran. Läuft nginx dort ohne Docker, gilt in der Vorlage ebenfalls `172.17.0.1` statt `127.0.0.1`. Zu Hause bleibt der Eintrag leer.
 
-Mit dem gültigen Zertifikat der Domain entfällt die Safari-Warnung bei der Kamera, und das iPad bleibt von selbst wach.
+Mit dem gültigen Zertifikat der Domain entfällt die Safari-Warnung bei der Kamera, und das Tablet bleibt von selbst wach.
 
 ## Passwort
 

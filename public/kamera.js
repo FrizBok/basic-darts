@@ -1,4 +1,5 @@
 import { boardList, chooseBoard, current, dartName, el, live, play, stayAwake, toast } from './common.js';
+import { t } from './i18n.js';
 import { pad } from './pad.js';
 import { ANCHORS, ANCHOR_NAMES, findBoard, homography, project, Tracker, viewAngle } from './vision.js';
 
@@ -16,32 +17,32 @@ function frame() {
 }
 
 async function open() {
-  if (!navigator.mediaDevices?.getUserMedia) { say('Safari gibt die Kamera nur über HTTPS frei. Öffne diese Seite mit https:// am Anfang.'); return; }
+  if (!navigator.mediaDevices?.getUserMedia) { say(t('Der Browser gibt die Kamera nur über HTTPS frei. Öffne diese Seite mit https:// am Anfang.')); return; }
   try {
     video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
     await video.play();
     step = 'aim'; message = ''; render();
   } catch (e) {
-    say(e.name === 'NotAllowedError' ? 'Safari darf die Kamera nicht nutzen. Tippe in der Adressleiste auf „aA“, dann auf Website-Einstellungen und erlaube die Kamera.' : 'Es wurde keine Kamera gefunden.');
+    say(e.name === 'NotAllowedError' ? t('Der Browser darf die Kamera nicht nutzen. Erlaube sie in den Einstellungen für diese Website, auf dem iPhone über „aA“ in der Adressleiste.') : t('Es wurde keine Kamera gefunden.'));
   }
 }
 const say = (text) => { message = text; render(); };
 
 function search() {
-  say('Board wird gesucht.');
+  say(t('Board wird gesucht.'));
   // Erst den Hinweis zeichnen lassen, dann rechnen.
   requestAnimationFrame(() => setTimeout(() => {
     const img = frame(), found = findBoard(img);
     points = found?.points ?? ANCHORS.map(([x, y]) => [img.width / 2 + x / 170 * img.height * 0.35, img.height / 2 + y / 170 * img.height * 0.35]);
     step = 'adjust';
-    say(found ? 'Liegt das Netz genau auf den Drähten? Sonst zieh die vier Punkte zurecht.' : 'Das Board wurde nicht erkannt. Zieh die vier Punkte auf die Außenkante des Doppelrings, jeweils auf den Draht zwischen den genannten Zahlen.');
+    say(found ? t('Liegt das Netz genau auf den Drähten? Sonst zieh die vier Punkte zurecht.') : t('Das Board wurde nicht erkannt. Zieh die vier Punkte auf die Außenkante des Doppelrings, jeweils auf den Draht zwischen den genannten Zahlen.'));
   }, 30));
 }
 function begin() {
   const H = homography(ANCHORS, points);
-  if (!H) { say('Die vier Punkte ergeben kein Board. Sortiere sie neu.'); return; }
+  if (!H) { say(t('Die vier Punkte ergeben kein Board. Sortiere sie neu.')); return; }
   tracker = new Tracker(H); lastDart = null; step = 'run';
-  say(viewAngle(H, grab.width, grab.height) < 15 ? 'Die Kamera schaut sehr gerade aufs Board. Stell sie weiter seitlich oder tiefer, sonst verdeckt der Dart seine Spitze.' : 'Lass das Board kurz leer.');
+  say(viewAngle(H, grab.width, grab.height) < 15 ? t('Die Kamera schaut sehr gerade aufs Board. Stell sie weiter seitlich oder tiefer, sonst verdeckt der Dart seine Spitze.') : t('Lass das Board kurz leer.'));
   loop();
 }
 function stop() { clearTimeout(timer); tracker = null; step = 'aim'; say(''); }
@@ -50,25 +51,25 @@ async function loop() {
   clearTimeout(timer);
   if (step !== 'run') return;
   const size = [grab.width, grab.height], img = frame();
-  if (size[0] !== img.width || size[1] !== img.height) { stop(); say('Das iPhone wurde gedreht. Suche das Board noch einmal.'); return; }
+  if (size[0] !== img.width || size[1] !== img.height) { stop(); say(t('Das Handy wurde gedreht. Suche das Board noch einmal.')); return; }
   for (const e of tracker.feed(img)) await handle(e);
   timer = setTimeout(loop, 120);
 }
 async function handle(e) {
   const m = current()?.match;
-  if (e.type === 'ready') return say('Bereit. Wirf den ersten Dart.');
-  if (e.type === 'lost') { stop(); return say('Das Bild hat sich stark verändert. Zieh die Darts und suche das Board noch einmal.'); }
-  if (!m || m.finished) { if (e.type === 'dart') say(m?.canGoOn ? 'Wähle zuerst, ob ihr weiterspielt.' : 'Starte zuerst ein Spiel.'); return; }
+  if (e.type === 'ready') return say(t('Bereit. Wirf den ersten Dart.'));
+  if (e.type === 'lost') { stop(); return say(t('Das Bild hat sich stark verändert. Zieh die Darts und suche das Board noch einmal.')); }
+  if (!m || m.finished) { if (e.type === 'dart') say(m?.canGoOn ? t('Wähle zuerst, ob ihr weiterspielt.') : t('Starte zuerst ein Spiel.')); return; }
   if (e.type === 'dart') {
     lastDart = e.image;
     if (!await play('/dart', { n: e.n, m: e.m })) return;
     const now = current().match;
-    if (!now || !now.visit.length) { tracker?.waitForEmpty(); say(`Erkannt: ${dartName(e)}. Aufnahme vorbei, zieh die Darts.`); } else say(`Erkannt: ${dartName(e)}`);
+    if (!now || !now.visit.length) { tracker?.waitForEmpty(); say(t('Erkannt: {dart}. Aufnahme vorbei, zieh die Darts.', { dart: dartName(e) })); } else say(t('Erkannt: {dart}', { dart: dartName(e) }));
   } else if (e.type === 'empty') {
     lastDart = null;
     // Darts gezogen, bevor drei gezählt wurden: Der Rest ging daneben.
     if (e.darts && m.visit.length > 0) await play('/next');
-    say('Board ist leer. Nächster Wurf.');
+    say(t('Board ist leer. Nächster Wurf.'));
   }
 }
 
@@ -101,28 +102,28 @@ overlay.addEventListener('pointerdown', (e) => {
   if (drag >= 0) overlay.offset = [points[drag][0] - x, points[drag][1] - y];
 });
 overlay.addEventListener('pointermove', (e) => { if (drag < 0) return; const [x, y] = locate(e); points[drag] = [x + overlay.offset[0], y + overlay.offset[1]]; paint(); });
-for (const t of ['pointerup', 'pointercancel']) overlay.addEventListener(t, () => { drag = -1; });
+for (const name of ['pointerup', 'pointercancel']) overlay.addEventListener(name, () => { drag = -1; });
 
 function render() {
   const main = (label, run) => el('button', { type: 'button', class: 'main', onclick: run }, label);
   const second = (label, run) => el('button', { type: 'button', class: 'second', onclick: run }, label);
   document.body.dataset.step = step;
   const parts = {
-    start: () => [el('h1', {}, 'Kamera am Board'), el('ul', { class: 'tips' },
-      el('li', {}, 'Stell das iPhone fest auf ein Stativ, etwa einen Meter vor dem Board.'),
-      el('li', {}, 'Schau schräg von der Seite oder von unten, nicht gerade von vorn.'),
-      el('li', {}, 'Leuchte das Board hell und gleichmäßig aus.')), message && el('p', { class: 'warn', role: 'alert' }, message), main('Kamera einschalten', open)],
-    aim: () => [el('p', { role: 'status' }, message || 'Zieh alle Darts und richte die Kamera so aus, dass das ganze Board zu sehen ist.'), main('Board suchen', search)],
-    adjust: () => [el('p', { role: 'status' }, message), main('Netz passt, Erkennung starten', begin), second('Noch einmal suchen', search)],
-    run: () => [el('p', { role: 'status', class: 'seen' }, message), second('Neu einrichten', stop)],
+    start: () => [el('h1', {}, t('Kamera am Board')), el('ul', { class: 'tips' },
+      el('li', {}, t('Stell das Handy fest auf ein Stativ, etwa einen Meter vor dem Board.')),
+      el('li', {}, t('Schau schräg von der Seite oder von unten, nicht gerade von vorn.')),
+      el('li', {}, t('Leuchte das Board hell und gleichmäßig aus.'))), message && el('p', { class: 'warn', role: 'alert' }, message), main(t('Kamera einschalten'), open)],
+    aim: () => [el('p', { role: 'status' }, message || t('Zieh alle Darts und richte die Kamera so aus, dass das ganze Board zu sehen ist.')), main(t('Board suchen'), search)],
+    adjust: () => [el('p', { role: 'status' }, message), main(t('Netz passt, Erkennung starten'), begin), second(t('Noch einmal suchen'), search)],
+    run: () => [el('p', { role: 'status', class: 'seen' }, message), second(t('Neu einrichten'), stop)],
   }[step]();
   panel.replaceChildren(...parts.filter(Boolean));
   paint();
 }
 const drawPad = () => {
   const s = current();
-  if (s && !s.board) { padBox.replaceChildren(el('h2', {}, 'Welches Board filmt die Kamera?'), boardList(s, chooseBoard)); return; }
-  padBox.replaceChildren(s?.match ? pad(s, drawPad) : el('p', {}, 'Kein Spiel aktiv. ', el('a', { href: '/' }, 'Spiel starten')));
+  if (s && !s.board) { padBox.replaceChildren(el('h2', {}, t('Welches Board filmt die Kamera?')), boardList(s, chooseBoard)); return; }
+  padBox.replaceChildren(s?.match ? pad(s, drawPad) : el('p', {}, t('Kein Spiel aktiv. '), el('a', { href: '/' }, t('Spiel starten'))));
 };
 // Wer von Hand "Weiter" oder "Zurück" tippt, soll keine alten Darts doppelt gezählt bekommen.
 let seat = null;
