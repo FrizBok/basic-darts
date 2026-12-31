@@ -104,6 +104,21 @@ test('Checkout-Vorschläge', () => {
   assert.equal(v(100, 2, 'double'), 'T20 D20');
 });
 
+test('Jeder Spieler sieht seinen Checkout: am Zug mit den restlichen Darts, sonst mit drei', () => {
+  const way = (p) => p.checkout?.map((d) => 'SDT'[d.m - 1] + d.n).join(' ') ?? null;
+  const m = x01({ start: 301 });
+  let s = play(m, T(20), T(20), T(20), T(20), T(20), S(11));
+  assert.deepEqual(s.players.map((p) => p.checkout.reduce((sum, d) => sum + d.n * d.m, 0)), [121, 170]);
+  assert.equal(way(s.players[1]), 'T20 T20 D25');
+  s = play(m, S(1));
+  assert.equal(s.players[0].remaining, 120);
+  assert.equal(s.players[0].checkout, null, '120 geht nicht mit zwei Darts');
+  s = play(m, T(20));
+  assert.equal(way(s.players[0]), null, '60 geht nicht mit einem Dart');
+  assert.equal(play(x01({ start: 101, in: 'double' })).players[0].checkout, null, 'erst eröffnen');
+  assert.equal(play(cricket()).players[0].checkout, null);
+});
+
 test('Cricket: Treffer schließen, Überschuss punktet solange der Gegner offen ist', () => {
   const m = cricket();
   let s = play(m, T(20), S(20), S(5));
@@ -135,4 +150,15 @@ test('Einstellungen werden geprüft', () => {
   assert.throws(() => x01({}, []));
   assert.throws(() => x01({}, ['a', 'a']));
   assert.throws(() => createMatch({ type: 'golf', players: ['a'] }));
+});
+
+test('Jeder Rest bis 170 hat einen gültigen Checkout, außer den sieben unmöglichen', () => {
+  const none = [];
+  for (let rest = 2; rest <= 170; rest++) {
+    const way = checkout(rest, 3, 'double');
+    if (!way) { none.push(rest); continue; }
+    assert.equal(way.reduce((sum, d) => sum + d.n * d.m, 0), rest);
+    assert.equal(way.at(-1).m, 2, `Rest ${rest} endet auf Doppel`);
+  }
+  assert.deepEqual(none, [159, 162, 163, 165, 166, 168, 169]);
 });

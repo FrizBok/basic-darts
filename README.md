@@ -23,7 +23,7 @@ Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Safari-L
 
 ## Was es kann
 
-- **X01:** 101, 301, 501, 701 mit Single, Double oder Master out, Single oder Double in, Legs, Checkout-Vorschläge
+- **X01:** 101, 301, 501, 701 mit Single, Double oder Master out, Single oder Double in, Legs, Checkout-Anzeige für jeden Spieler (welche Darts zum Ausmachen nötig sind)
 - **Cricket:** Standard und Cut-throat, mit Legs
 - 1 bis 8 Spieler, Zurück, Korrigieren des letzten Darts, Revanche
 - Jede Eingabe und jedes Zurück erscheint sofort auf allen Geräten

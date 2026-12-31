@@ -1,5 +1,5 @@
 // Punkteingabe: aktueller Spieler, drei Darts und das Tastenfeld.
-import { act, confirmButton, dartName, el, gameName, markSymbol } from './common.js';
+import { act, checkoutLine, confirmButton, dartName, el, gameName, markSymbol } from './common.js';
 
 let factor = 1, fixing = false;
 
@@ -20,12 +20,11 @@ export function pad(state, refresh) {
     onpointerdown: (e) => { e.preventDefault(); run(); }, onclick: (e) => { if (e.detail === 0) run(); } }, label);
   const toggle = (f, label) => key(label, () => { factor = factor === f ? 1 : f; refresh(); }, 'factor', { 'aria-pressed': String(factor === f) });
 
-  const slots = [0, 1, 2].map((i) => el('li', { class: m.visit[i] ? 'thrown' : '' }, m.visit[i] ? dartName(m.visit[i])
-    : m.checkout?.[i - m.visit.length] ? el('span', { class: 'hint' }, dartName(m.checkout[i - m.visit.length])) : ''));
+  const slots = [0, 1, 2].map((i) => el('li', { class: m.visit[i] ? 'thrown' : '' }, m.visit[i] ? dartName(m.visit[i]) : ''));
 
   const head = el('section', { class: 'turn' },
     el('div', { class: 'turn-top' },
-      el('h1', {}, p.name),
+      el('div', { class: 'who-now' }, el('h1', {}, p.name), checkoutLine(p)),
       el('p', { class: 'turn-score' }, String(x01 ? p.remaining : p.points))),
     el('ol', { class: 'slots', 'aria-label': 'Darts dieser Aufnahme' }, slots));
   const others = m.players.length > 1 && el('ul', { class: 'others' }, m.players.map((o, i) => i !== m.current && el('li', {},

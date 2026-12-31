@@ -141,14 +141,17 @@ export function derive(match) {
   }
 
   const finished = winner !== null;
-  players.forEach((p) => { p.average = p.darts ? (p.scored / p.darts) * 3 : null; });
+  players.forEach((p, i) => {
+    p.average = p.darts ? (p.scored / p.darts) * 3 : null;
+    // Wer wartet, sieht schon den Weg für seine nächste volle Aufnahme.
+    p.checkout = x01 && !finished && p.open
+      ? checkout(p.remaining, i === current ? 3 - visit.darts.length : 3, config.out) ?? null : null;
+  });
   return {
     type, config, players, log, leg, finished, winner,
     current: finished ? winner : current,
     visit: finished ? [] : visit.darts,
     visitScore: finished ? 0 : visit.score,
-    checkout: x01 && !finished && players[current].open
-      ? checkout(players[current].remaining, 3 - visit.darts.length, config.out) ?? null : null,
   };
 }
 

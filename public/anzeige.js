@@ -1,12 +1,10 @@
-import { dartName, el, gameName, live, markSymbol, num, stayAwake } from './common.js';
+import { checkoutLine, dartName, el, gameName, live, markSymbol, num, stayAwake } from './common.js';
 
 const root = document.querySelector('main'), call = document.querySelector('.call');
 let before = null, callTimer;
 
-const slots = (m) => el('ol', { class: 'slots' }, [0, 1, 2].map((i) => {
-  const way = m.checkout?.[i - m.visit.length];
-  return el('li', { class: m.visit[i] ? 'thrown' : '' }, m.visit[i] ? dartName(m.visit[i]) : way ? el('span', { class: 'hint' }, dartName(way)) : '');
-}));
+const slots = (m) => el('ol', { class: 'slots' }, [0, 1, 2].map((i) =>
+  el('li', { class: m.visit[i] ? 'thrown' : '' }, m.visit[i] ? dartName(m.visit[i]) : '')));
 const lastVisit = (p) => !p.lastVisit ? '' : p.lastVisit.bust ? 'Überworfen' : `Zuletzt ${p.lastVisit.score}`;
 
 function x01(m) {
@@ -15,6 +13,7 @@ function x01(m) {
     return el('section', { class: `player ${on ? 'on' : ''}` },
       el('header', {}, el('h2', {}, p.name), m.config.legs > 1 && el('p', { class: 'legs', 'aria-label': `${p.legs} Legs` }, Array.from({ length: m.config.legs }, (_, l) => el('i', { class: l < p.legs ? 'won' : '' })))),
       el('p', { class: 'rest' }, String(p.remaining)),
+      checkoutLine(p),
       on && !m.finished ? slots(m) : el('p', { class: 'last' }, lastVisit(p)),
       el('p', { class: 'avg' }, `Average ${num(p.average)}`));
   }));

@@ -61,7 +61,6 @@ input::placeholder { color: var(--ink); opacity: .6; }
 .turn .slots { margin-top: 8px; }
 .slots li { height: 1.55em; font-size: 1.6rem; display: grid; place-items: center; font-weight: 750; border-bottom: 3px solid currentColor; }
 .slots .thrown { background: var(--ink); color: var(--pale); border-color: var(--ink); border-radius: 4px 4px 0 0; }
-.hint { opacity: .62; font-weight: 500; }
 .others { display: flex; gap: 6px 18px; overflow-x: auto; min-height: 28px; align-items: baseline; white-space: nowrap; }
 .others li { display: flex; gap: 7px; align-items: baseline; }
 .others strong { font-size: 1.5rem; line-height: 1; }
@@ -186,7 +185,7 @@ video { width: 100%; }
 .cricket-keys .key { min-height: 32px; }
 .cricket-keys .mark { height: min(100%, 40px); }
 .cricket-keys .row-mark { min-height: 0; }
-.player { overflow: hidden; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.player { overflow: hidden; grid-template-rows: auto minmax(0, 1fr) auto auto auto; }
 .player .last { min-height: min(18.6cqw, 14cqh, 6.2rem); display: grid; place-items: center; }
 .player h2 { font-size: min(13cqw, 12cqh, 5rem); }
 .boards { grid-auto-rows: minmax(0, 1fr); }
@@ -199,3 +198,12 @@ video { width: 100%; }
 .login label { font-weight: 600; }
 .stay { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .stay input { width: 26px; height: 26px; min-height: 0; padding: 0; accent-color: var(--ink); }
+
+/* Checkout: der Platz bleibt immer frei, damit beim Erscheinen nichts springt */
+.checkout strong { font-family: "Sofia Sans Extra Condensed", "Sofia Sans", sans-serif; font-weight: 800; white-space: pre; }
+.who-now { min-width: 0; }
+.who-now h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.1; }
+.who-now .checkout { min-height: 1.9rem; line-height: 1.9rem; white-space: nowrap; }
+.who-now .checkout strong { font-size: 1.75rem; }
+.player .checkout { font-size: min(6cqw, 4.5cqh, 1.6rem); min-height: min(17cqw, 13cqh, 5.4rem); display: flex; align-items: center; justify-content: center; gap: .5em; white-space: nowrap; }
+.player .checkout strong { font-size: min(14cqw, 11cqh, 4.6rem); line-height: 1; }
