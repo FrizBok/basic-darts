@@ -23,9 +23,9 @@ Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Safari-L
 
 ## Was es kann
 
-- **X01:** 101, 301, 501, 701 mit Single, Double oder Master out, Single oder Double in, Legs, Checkout-Anzeige für jeden Spieler (welche Darts zum Ausmachen nötig sind)
+- **X01:** 101, 301, 501, 701 mit Single, Double oder Master out, Single oder Double in, Legs, Checkout als einzelne Kacheln unter der Punktzahl
 - **Cricket:** Standard und Cut-throat, mit Legs
-- 1 bis 8 Spieler, Zurück, Korrigieren des letzten Darts, Revanche
+- 1 bis 8 Spieler, Zurück, Korrigieren des letzten Darts (im Menü), Revanche
 - Jede Eingabe und jedes Zurück erscheint sofort auf allen Geräten
 - **Statistik:** Average, erste 9 Darts, Doppelquote, höchster Checkout, bestes Leg, 180er, Treffer pro Runde, Trefferkarte und Verlauf
 - **Farben:** Rot, Blau, Grün, Lila, Orange, Gold
@@ -38,7 +38,7 @@ Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Safari-L
 
 ## Kamera am Board (experimentell)
 
-Ein iPhone auf einem Stativ erkennt die Darts und trägt sie ein. Öffne dafür in der App „Farbe & Geräte“ und dann „Kamera öffnen“.
+Ein iPhone auf einem Stativ erkennt die Darts und trägt sie ein. Öffne dafür in der App „Mehr“ und dann „Kamera am Board“.
 
 1. Etwa einen Meter vor dem Board aufstellen, **schräg von der Seite oder von unten**. Von vorn verdeckt der Dart seine eigene Spitze.
 2. Darts ziehen, „Board suchen“ tippen und prüfen, ob das Netz auf den Drähten liegt. Sonst die vier Punkte verschieben.
@@ -48,7 +48,7 @@ Grenzen:
 
 - Getestet wurde bisher **nur mit künstlich berechneten Bildern**, nicht an einem echten Board. Dort stimmten 46 von 48 Feldern. In echt ist die Quote vermutlich niedriger, je nach Licht, Winkel und Kamera.
 - Das Board braucht rote und grüne Ringe, die 20 muss oben sein.
-- Darts, die dicht hinter einem anderen stecken, kann eine einzelne Kamera nicht sehen. Einen falschen Dart berichtigst du mit „Korrigieren“.
+- Darts, die dicht hinter einem anderen stecken, kann eine einzelne Kamera nicht sehen. Einen falschen Dart berichtigst du im Menü mit „Letzten Dart korrigieren“.
 - Fliegen alle drei Darts am Board vorbei, tippe „Weiter“.
 
 ### Zertifikat
