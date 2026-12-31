@@ -30,7 +30,7 @@ Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Safari-L
 - 1 bis 8 Spieler je Spiel, Zurück, Korrigieren des letzten Darts (im Menü), Revanche
 - Jede Eingabe und jedes Zurück erscheint sofort auf allen Geräten
 - **Statistik:** Average, erste 9 Darts, Doppelquote, höchster Checkout, bestes Leg, 180er, Treffer pro Runde, Trefferkarte und Verlauf
-- **Farben:** Rot, Blau, Grün, Lila, Orange, Gold
+- **Farben:** Rot, Blau, Grün, Lila, Orange, Gold, für jedes Board einzeln
 
 „Weiter“ beendet eine Aufnahme und zählt die übrigen Darts als daneben.
 
@@ -45,7 +45,7 @@ Unter „Mehr“ fügst du Boards hinzu und benennst sie. An jedem Board läuft 
 - **iPad:** Beim ersten Öffnen von `/anzeige` das Board antippen. Das iPad merkt es sich und zeigt danach jedes neue Spiel an diesem Board. Wechseln geht über den Namen oben rechts. Fest verlinken kannst du es mit `/anzeige?board=2`.
 - **iPhone:** Den QR-Code auf dem iPad scannen, dann gehört es zum selben Board. Von Hand geht es im Spiel über „Menü“ und „Board wechseln“.
 
-Gibt es nur ein Board, taucht die Auswahl nirgends auf. Farbe, Spieler und Statistik gelten für alle Boards.
+Gibt es nur ein Board, taucht die Auswahl nirgends auf. Jedes Board hat seine eigene Farbe, wählbar unter „Mehr“. Spieler und Statistik gelten für alle Boards.
 
 ## Kamera am Board (experimentell)
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { X509Certificate } from 'node:crypto';
@@ -81,8 +81,8 @@ test('Leeres Match hinterlässt beim Beenden keine Spuren', async (t) => {
 test('Unbekannte Spieler, falsche Farben, falscher Inhaltstyp und Pfad-Tricks werden abgelehnt', async (t) => {
   const { call, base } = await boot(t);
   assert.equal((await call('POST', '/api/boards/1/match', { type: 'x01', players: ['nope'] })).status, 400);
-  assert.equal((await call('PUT', '/api/settings', { color: 'pink' })).status, 400);
-  assert.equal((await call('PUT', '/api/settings', { color: 'gold' })).status, 200);
+  assert.equal((await call('PATCH', '/api/boards/1', { color: 'pink' })).status, 400);
+  assert.equal((await call('PATCH', '/api/boards/1', { color: 'gold' })).status, 200);
   assert.equal((await fetch(base + '/api/players', { method: 'POST', body: '{"name":"x"}' })).status, 415);
   const raw = await new Promise((r) => http.get(base + '/%2e%2e/package.json', (res) => { res.resume(); r(res.statusCode); }));
   assert.equal(raw, 404);
@@ -94,7 +94,7 @@ test('Live-Verbindung liefert Änderungen sofort', async (t) => {
   const reader = res.body.getReader();
   const read = async () => new TextDecoder().decode((await reader.read()).value);
   assert.match(await read(), /"color":"rot"/);
-  await call('PUT', '/api/settings', { color: 'lila' });
+  await call('PATCH', '/api/boards/1', { color: 'lila' });
   assert.match(await read(), /"color":"lila"/);
   await setup(call);
   for (let i = 0; i < 3; i++) await read();
@@ -205,4 +205,19 @@ test('Weiterspielen über die API: Sieger ist frei für ein anderes Board, die �
   assert.equal((await call('GET', '/api/stats')).body.matches[0].winner, 'Anna');
   assert.equal((await call('POST', `/api/boards/${two.id}/match`, { type: 'x01', players: [ids[1]] })).status, 409);
   assert.equal((await call('POST', `/api/boards/${two.id}/match`, { type: 'x01', players: [ids[0]] })).status, 200);
+});
+
+test('Jedes Board hat seine eigene Farbe, die alte gemeinsame Farbe bleibt als Vorgabe', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'darts-'));
+  writeFileSync(join(dir, 'base.json'), JSON.stringify({ color: 'blau', players: [], boards: [{ id: '1', name: 'Board 1' }] }));
+  const { call } = await boot(t, dir);
+  const colors = async () => (await call('GET', '/api/state')).body.boards.map((b) => b.color);
+  assert.deepEqual(await colors(), ['blau']);
+  await call('POST', '/api/boards', {});
+  assert.equal((await call('PATCH', '/api/boards/2', { color: 'gold' })).status, 200);
+  assert.deepEqual(await colors(), ['blau', 'gold']);
+  await call('PATCH', '/api/boards/2', { name: 'Keller' });
+  const again = createApp({ store: openStore(dir), ports: { http: 1, https: 2 } });
+  t.after(() => again.close());
+  assert.deepEqual(again.snapshot().boards.map((b) => [b.name, b.color]), [['Board 1', 'blau'], ['Keller', 'gold']]);
 });

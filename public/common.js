@@ -33,10 +33,10 @@ function build() {
   const { rev, boards, ...rest } = raw;
   if (boards.length === 1) localStorage.board = boards[0].id;
   const own = boards.find((b) => b.id === localStorage.board) ?? null;
-  return { ...rest, board: own && { id: own.id, name: own.name }, match: own?.match ?? null,
-    boards: boards.map(({ id, name, match }) => {
+  return { ...rest, color: own?.color ?? rest.color, board: own && { id: own.id, name: own.name }, match: own?.match ?? null,
+    boards: boards.map(({ id, name, color, match }) => {
       const busy = match && !match.finished ? match.players.filter((p, i) => !match.places.includes(i)) : null;
-      return { id, name, playing: busy?.map((p) => p.name) ?? null, taken: busy?.map((p) => p.id) ?? [] };
+      return { id, name, color, playing: busy?.map((p) => p.name) ?? null, taken: busy?.map((p) => p.id) ?? [] };
     }) };
 }
 function refresh() {

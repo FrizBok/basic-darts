@@ -47,6 +47,8 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
   const active = (board) => matches.find((m) => !m.closed && (m.board ?? '1') === board) ?? null;
   const running = (board) => active(board) ?? fail(409, 'Es läuft gerade kein Spiel');
   const boardOf = (id) => base.boards.find((b) => b.id === id) ?? fail(404, 'Dieses Board gibt es nicht');
+  // base.color stammt aus der Zeit mit einer Farbe für alle und gilt, bis ein Board eine eigene hat.
+  const colorOf = (b) => b.color ?? base.color;
   // Ändern sich die Dateien der Oberfläche, laden offene Geräte sich selbst neu.
   const hash = createHash('sha256');
   for (const name of Object.keys(files).sort()) hash.update(name).update(readFileSync(files[name]));
@@ -62,7 +64,7 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
     rev,
     color: base.color,
     players: base.players.filter((p) => !p.archived).map(({ id, name }) => ({ id, name })),
-    boards: base.boards.map(({ id, name }) => ({ id, name, match: view(active(id)) })),
+    boards: base.boards.map((b) => ({ id: b.id, name: b.name, color: colorOf(b), match: view(active(b.id)) })),
     info: { version, login: Boolean(auth), url: publicUrl || null, host: publicHost || tls?.lanHost || null, http: ports.http, https: ports.https },
   });
   const publish = () => { rev += 1; const data = `data: ${JSON.stringify(snapshot())}\n\n`; for (const c of clients) c.write(data); };
@@ -117,21 +119,22 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
       p.archived = true; store.saveBase();
       return { ok: true };
     },
-    'PUT /api/settings': (body) => {
-      if (!COLORS.includes(body.color)) fail(400, 'Diese Farbe gibt es nicht');
-      base.color = body.color; store.saveBase();
-      return { ok: true };
-    },
     'POST /api/boards': (body) => {
       if (base.boards.length >= 12) fail(400, 'Mehr als 12 Boards gehen nicht');
       const id = String(Math.max(...base.boards.map((b) => Number(b.id)), ...matches.map((m) => Number(m.board ?? 1))) + 1);
       let n = base.boards.length + 1;
       while (base.boards.some((b) => b.name === `Board ${n}`)) n += 1;
-      const board = { id, name: checkName(body.name ?? `Board ${n}`, null, base.boards) };
+      const board = { id, name: checkName(body.name ?? `Board ${n}`, null, base.boards), color: colorOf(base.boards[0]) };
       base.boards.push(board); store.saveBase();
       return board;
     },
-    'PATCH /api/boards/:id': (body, id) => { const b = boardOf(id); b.name = checkName(body.name, id, base.boards); store.saveBase(); return b; },
+    'PATCH /api/boards/:id': (body, id) => {
+      const b = boardOf(id);
+      const name = body.name === undefined ? b.name : checkName(body.name, id, base.boards);
+      if (body.color !== undefined && !COLORS.includes(body.color)) fail(400, 'Diese Farbe gibt es nicht');
+      b.name = name; b.color = body.color ?? colorOf(b); store.saveBase();
+      return b;
+    },
     'DELETE /api/boards/:id': (body, id) => {
       const b = boardOf(id);
       if (active(id)) fail(409, `An ${b.name} läuft gerade ein Spiel`);

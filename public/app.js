@@ -130,13 +130,17 @@ function geraet() {
     el('button', { type: 'button', class: 'main', onclick: role('anzeige', '/anzeige') }, 'Als Punkteanzeige'),
     el('button', { type: 'button', class: 'second', onclick: role('eingabe') }, 'Zum Eingeben')];
 }
+let painting = null; // Board, dessen Farbe gerade gewählt wird, sonst das eigene
 function mehr(state) {
+  const find = (id) => state.boards.find((b) => b.id === id), paint = find(painting) ?? find(state.board?.id) ?? state.boards[0];
   const { host, https, url } = state.info, trusted = Boolean(url?.startsWith('https:'));
   const camera = trusted ? `${url}/kamera?board=${state.board?.id ?? ''}` : `https://${/^(localhost|127\.)/.test(location.hostname) ? 'localhost' : location.hostname || host}:${https}/kamera?board=${state.board?.id ?? ''}`;
   return [
     el('h1', {}, 'Farbe'),
-    el('div', { class: 'swatches' }, Object.entries(COLORS).map(([id, label]) => el('button', { type: 'button', 'data-color': id, 'aria-pressed': String(state.color === id),
-      onclick: () => act('PUT', '/api/settings', { color: id }) }, label))),
+    state.boards.length > 1 && el('div', { class: 'options' }, state.boards.map((b) => el('button', { type: 'button', 'aria-pressed': String(b === paint),
+      onclick: () => { painting = b.id; draw(); } }, b.name))),
+    el('div', { class: 'swatches' }, Object.entries(COLORS).map(([id, label]) => el('button', { type: 'button', 'data-color': id, 'aria-pressed': String(paint.color === id),
+      onclick: () => act('PATCH', `/api/boards/${paint.id}`, { color: id }) }, label))),
     el('h2', {}, 'Boards'),
     el('div', {}, el('ul', { class: 'roster' }, state.boards.map((b) => {
       const input = el('input', { value: b.name, maxlength: 20, 'aria-label': `Name von ${b.name}`, autocomplete: 'off', enterkeyhint: 'done',
