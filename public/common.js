@@ -114,6 +114,18 @@ export const act = (...args) => send(...args).catch((e) => { toast(e.message); r
 export const boardList = (s, pick) => el('div', { class: 'board-list' }, s.boards.map((b) => el('button', { type: 'button', 'aria-pressed': String(b.id === s.board?.id),
   onclick: () => pick(b.id) }, el('strong', {}, b.name), el('span', {}, b.playing ? b.playing.join(', ') : t('frei')))));
 
+// Chrome auf Android bietet die Installation als App an. Safari kennt das nicht, dort bleibt der Knopf weg.
+let offer = null;
+const offered = new Set();
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer = e; for (const fn of offered) fn(); });
+addEventListener('appinstalled', () => { offer = null; for (const fn of offered) fn(); });
+export const onInstall = (fn) => offered.add(fn);
+export const installButton = (cls) => offer && el('button', { type: 'button', class: cls, onclick: async (e) => {
+  const now = offer;
+  offer = null; e.currentTarget.remove();
+  await now.prompt();
+} }, t('Als App installieren'));
+
 /** Bildschirm wach halten. Safari erlaubt das nur über HTTPS. */
 export function stayAwake() {
   const ask = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); };

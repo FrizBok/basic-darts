@@ -1,5 +1,5 @@
 import { checkoutTiles } from './checkout.js';
-import { boardList, chooseBoard, dartName, el, gameName, live, markSymbol, num, placeOf, ranking, stayAwake, toast, trainingResult } from './common.js';
+import { boardList, chooseBoard, dartName, el, gameName, installButton, live, markSymbol, num, onInstall, placeOf, ranking, stayAwake, toast, trainingResult } from './common.js';
 import { counting, follow, shownScore } from './countdown.js';
 import { chooseLang, lang, LANGS, t } from './i18n.js';
 import { createPlayer, line, phrase, upcoming } from './voice.js';
@@ -51,7 +51,7 @@ async function idle(state) {
     el('section', {}, el('h1', {}, state.boards.length > 1 ? t('{name} ist bereit', { name: state.board.name }) : t('Bereit für das nächste Spiel')),
       known ? [el('p', {}, t('Scanne den Code mit dem Handy und starte dort ein Spiel.')), el('img', { src: `/api/qr.svg?board=${state.board.id}`, alt: t('QR-Code zur Eingabe'), class: 'qr' })]
         : el('p', {}, t('Öffne diese Seite über die Heimnetz-Adresse des Computers, zum Beispiel http://192.168.178.20:{port}, dann erscheint hier ein QR-Code.', { port: state.info.http })),
-      el('button', { type: 'button', class: 'plain', onclick: () => chooseLang(lang === 'de' ? 'en' : 'de') }, LANGS[lang === 'de' ? 'en' : 'de'])),
+      el('div', { class: 'idle-links' }, el('button', { type: 'button', class: 'plain', onclick: () => chooseLang(lang === 'de' ? 'en' : 'de') }, LANGS[lang === 'de' ? 'en' : 'de']), installButton('plain'))),
     ranked.length > 0 && el('section', { class: 'rank' }, el('h2', {}, t('Bester Average')), el('ol', {}, ranked.map((p) => el('li', {}, el('span', {}, p.name), el('strong', {}, num(p.stats.x01.average))))))));
 }
 
@@ -89,14 +89,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) play
 // Vollbild ohne Browserleisten. Ältere iPads kennen nur den Namen mit webkit davor, vom Home-Bildschirm geöffnet ist es nicht nötig.
 const page = document.documentElement, full = document.querySelector('.full-tag');
 const isFull = () => Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
-const showFull = () => { document.body.classList.toggle('full', isFull()); full.setAttribute('aria-label', isFull() ? t('Vollbild beenden') : t('Vollbild')); };
-full.hidden = !(page.requestFullscreen ?? page.webkitRequestFullscreen) || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const looks = matchMedia('(display-mode: fullscreen)');
+const showFull = () => {
+  full.hidden = !(page.requestFullscreen ?? page.webkitRequestFullscreen) || navigator.standalone || matchMedia('(display-mode: standalone)').matches || (looks.matches && !isFull());
+  document.body.classList.toggle('full', isFull()); full.setAttribute('aria-label', isFull() ? t('Vollbild beenden') : t('Vollbild'));
+};
 full.addEventListener('click', async () => {
-  try { await (isFull() ? (document.exitFullscreen ?? document.webkitExitFullscreen).call(document) : (page.requestFullscreen ?? page.webkitRequestFullscreen).call(page)); }
+  try { await (isFull() ? (document.exitFullscreen ?? document.webkitExitFullscreen).call(document) : (page.requestFullscreen ?? page.webkitRequestFullscreen).call(page, { navigationUI: 'hide' })); }
   catch { toast(t('Vollbild ist auf diesem Gerät nicht möglich')); }
 });
 for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(name, showFull);
+looks.addEventListener?.('change', showFull);
 showFull();
+onInstall(() => { if (before && !before.match) draw(before); });
 
 // Nur bei mehreren Boards: kleiner Name in der Ecke, antippen zum Wechseln.
 const tag = document.querySelector('.board-tag');

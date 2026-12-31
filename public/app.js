@@ -1,4 +1,4 @@
-import { act, boardList, chooseBoard, COLORS, confirmButton, current, el, fold, gameName, LEVELS, live, num, play, stayAwake, svg, toast } from './common.js';
+import { act, boardList, chooseBoard, COLORS, confirmButton, current, el, fold, gameName, installButton, LEVELS, live, num, onInstall, play, stayAwake, svg, toast } from './common.js';
 import { follow } from './countdown.js';
 import { pad } from './pad.js';
 import { compare, leaders } from './leaders.js';
@@ -13,9 +13,16 @@ delete sessionStorage.tab;
 const setup = { type: 'x01', players: null, start: 501, out: 'double', in: 'single', mode: 'standard', legs: 1, level: 'mittel', rounds: 10, ...JSON.parse(localStorage.setup ?? '{}') };
 
 // Tablets fragen einmal, ob sie Anzeige oder Eingabe sein sollen.
-if (!localStorage.role && Math.min(innerWidth, innerHeight) >= 700) tab = 'geraet';
+// screen statt Fenster, weil die Leisten von Chrome auf Android-Tablets viel Höhe wegnehmen.
+if (!localStorage.role && Math.min(screen.width, screen.height) >= 600) tab = 'geraet';
 
-const go = (id) => { tab = id; if (id === 'statistik') loadStats(); draw(); scrollTo(0, 0); };
+// Die Zurück-Taste von Android führt aus Statistik, Spielern und Einstellungen zum Spiel, statt die App zu schließen.
+if (history.state?.tab && tab === 'spiel') history.replaceState(null, '');
+addEventListener('popstate', () => { tab = history.state?.tab ?? 'spiel'; draw(); });
+const go = (id) => {
+  if (id === 'spiel') { if (history.state?.tab) history.back(); } else history[history.state?.tab ? 'replaceState' : 'pushState']({ tab: id }, '');
+  tab = id; if (id === 'statistik') loadStats(); draw(); scrollTo(0, 0);
+};
 const draw = () => {
   const state = current();
   if (!state) return;
@@ -176,6 +183,7 @@ function mehr(state) {
     el('button', { type: 'button', class: 'second', onclick: () => act('POST', '/api/boards') }, t('Board hinzufügen')),
     el('h2', {}, t('Geräte')),
     el('div', { class: 'links' }, el('a', { href: '/anzeige' }, t('Punkteanzeige für das Tablet')), el('a', { href: camera }, t('Kamera am Board (experimentell)'))),
+    installButton('second'),
     !trusted && fold('zertifikat', t('Der Browser warnt bei der Kamera?'), el('p', {}, t('Tippe in Safari auf „Details einblenden“ und dann auf „diese Website öffnen“, in Chrome auf „Erweitert“ und dann auf „Weiter“.')),
       el('p', {}, el('a', { href: '/zertifikat' }, t('Zertifikat laden')), t(', um die Warnung dauerhaft loszuwerden. Die Schritte stehen in der README.'))),
     state.info.login && confirmButton(t('Auf diesem Gerät abmelden'), t('Wirklich abmelden?'), async () => {
@@ -185,6 +193,7 @@ function mehr(state) {
   ].filter(Boolean);
 }
 
+onInstall(() => { if (tab === 'mehr') draw(); });
 let wasPlaying = null;
 live((state) => {
   // Nicht neu zeichnen, während jemand tippt; sonst verliert das Feld den Fokus.

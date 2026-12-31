@@ -24,7 +24,9 @@ async function open() {
     await video.play();
     step = 'aim'; message = ''; render();
   } catch (e) {
-    say(e.name === 'NotAllowedError' ? t('Der Browser darf die Kamera nicht nutzen. Erlaube sie in den Einstellungen für diese Website, auf dem iPhone über „aA“ in der Adressleiste.') : t('Es wurde keine Kamera gefunden.'));
+    say(e.name === 'NotAllowedError' ? (/Android/.test(navigator.userAgent) ? t('Der Browser darf die Kamera nicht nutzen. Tippe auf das Zeichen links neben der Adresse, dann auf „Berechtigungen“, und erlaube die Kamera.') : t('Der Browser darf die Kamera nicht nutzen. Erlaube sie in den Einstellungen für diese Website, auf dem iPhone über „aA“ in der Adressleiste.'))
+      : e.name === 'NotReadableError' ? t('Eine andere App benutzt gerade die Kamera. Schließe sie und versuche es noch einmal.')
+      : t('Es wurde keine Kamera gefunden.'));
   }
 }
 const say = (text) => { message = text; render(); };

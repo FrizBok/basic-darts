@@ -42,7 +42,7 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
   const { base, matches } = store;
   const files = loadPublic();
   const pages = { '/': '/index.html', '/anzeige': '/anzeige.html', '/kamera': '/kamera.html', '/anmelden': '/anmelden.html' };
-  const open = (path) => ['/anmelden', '/anmelden.js', '/i18n.js', '/style.css', '/icon.png', '/manifest.webmanifest'].includes(path) || path.startsWith('/fonts/');
+  const open = (path) => ['/anmelden', '/anmelden.js', '/i18n.js', '/style.css', '/icon.png', '/icon-maskable.png', '/manifest.webmanifest', '/anzeige.webmanifest'].includes(path) || path.startsWith('/fonts/');
   const clients = new Set();
   const nameOf = (id) => base.players.find((p) => p.id === id)?.name ?? 'Unbekannt';
   // Jedes Board hat höchstens ein laufendes Spiel. Ältere Spiele ohne Angabe gehören zu Board 1.

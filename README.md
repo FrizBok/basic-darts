@@ -19,7 +19,12 @@ Danach ist das Tool unter `http://<IP-des-Computers>:8080` erreichbar. Die IP ze
 1. **Tablet:** `http://<IP>:8080/anzeige` öffnen. Dort erscheint ein QR-Code.
 2. **Handy:** QR-Code scannen, Spieler anlegen, Spiel starten.
 
-Das Zeichen unten links schaltet die Anzeige auf Vollbild und zurück. Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten immer ohne Browserleiste. Damit das Tablet über HTTP nicht einschläft, schalte in seinen Einstellungen die automatische Sperre aus. Über HTTPS hält die Seite den Bildschirm selbst wach.
+Das Zeichen unten links schaltet die Anzeige auf Vollbild und zurück. Als App auf dem Startbildschirm läuft beides immer ohne Browserleiste:
+
+- **iPhone und iPad:** in Safari „Teilen“ und „Zum Home-Bildschirm“.
+- **Android:** in Chrome „Als App installieren“ antippen, auf dem Handy unter „Mehr“, auf dem Tablet unter dem QR-Code. Das geht nur über HTTPS mit gültigem Zertifikat, also zum Beispiel über die eigene Domain. Die Anzeige startet dann von selbst im Vollbild.
+
+ Damit das Tablet über HTTP nicht einschläft, schalte in seinen Einstellungen die automatische Sperre aus. Über HTTPS hält die Seite den Bildschirm selbst wach.
 
 ## Was es kann
 
@@ -69,9 +74,9 @@ Grenzen:
 
 ### Zertifikat
 
-Der Browser gibt die Kamera nur über HTTPS frei. Der Container stellt sich dafür selbst ein Zertifikat aus, vor dem Safari warnt. „Details einblenden“ und „diese Website öffnen“ genügt.
+Der Browser gibt die Kamera nur über HTTPS frei. Der Container stellt sich dafür selbst ein Zertifikat aus, vor dem der Browser warnt. In Safari genügt „Details einblenden“ und „diese Website öffnen“, in Chrome „Erweitert“ und „Weiter“.
 
-Ohne Warnung geht es so: `http://<IP>:8080/zertifikat` auf dem iPhone öffnen, das Profil unter Einstellungen, Allgemein, VPN & Geräteverwaltung installieren und danach unter Allgemein, Info, Zertifikatsvertrauenseinstellungen einschalten. Der private Schlüssel dazu liegt nur im Datenspeicher deines Containers. Wer ihn hat, könnte sich gegenüber deinem Handy als beliebige Website ausgeben, also gib den Datenspeicher nicht weiter.
+Ohne Warnung geht es auf dem iPhone so: `http://<IP>:8080/zertifikat` öffnen, das Profil unter Einstellungen, Allgemein, VPN & Geräteverwaltung installieren und danach unter Allgemein, Info, Zertifikatsvertrauenseinstellungen einschalten. Auf Android die Datei laden und in den Einstellungen unter Sicherheit als CA-Zertifikat installieren, der genaue Weg hängt vom Hersteller ab. Der private Schlüssel dazu liegt nur im Datenspeicher deines Containers. Wer ihn hat, könnte sich gegenüber deinem Handy als beliebige Website ausgeben, also gib den Datenspeicher nicht weiter.
 
 ## Eigene Domain über nginx
 
@@ -100,14 +105,14 @@ BIND_ADDRESS=172.17.0.1
 
 Docker öffnet Ports sonst für das ganze Internet, auch an einer Firewall wie `ufw` vorbei. Mit der Zeile kommt nur noch der Proxy auf demselben Server heran. Läuft nginx dort ohne Docker, gilt in der Vorlage ebenfalls `172.17.0.1` statt `127.0.0.1`. Zu Hause bleibt der Eintrag leer.
 
-Mit dem gültigen Zertifikat der Domain entfällt die Safari-Warnung bei der Kamera, und das Tablet bleibt von selbst wach.
+Mit dem gültigen Zertifikat der Domain entfällt die Warnung des Browsers bei der Kamera, und das Tablet bleibt von selbst wach.
 
 ## Passwort
 
 Mit `DARTS_PASSWORD` in der `.env` fragt das Tool nach einem gemeinsamen Passwort, ohne Benutzernamen und Konten. Nimm mindestens 6 Zeichen, bei einer öffentlichen Domain besser 12 oder mehr, und lass die einfachen Anführungszeichen stehen.
 
 - „Angemeldet bleiben“ gilt ein Jahr und verlängert sich bei jedem Öffnen. Ohne den Haken endet die Anmeldung mit dem Browser, spätestens nach zwölf Stunden.
-- Eine App auf dem Home-Bildschirm fragt einmal selbst nach dem Passwort, auch wenn Safari schon angemeldet ist.
+- Eine App auf dem Home-Bildschirm fragt einmal selbst nach dem Passwort, auf dem iPhone und iPad auch dann, wenn Safari schon angemeldet ist.
 - Ein neues Passwort meldet alle Geräte ab. So sperrst du jemanden aus.
 - Nach 20 Fehlversuchen ist die Anmeldung zehn Minuten gesperrt. Wer schon angemeldet ist, spielt weiter.
 

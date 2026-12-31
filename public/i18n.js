@@ -10,8 +10,8 @@ export const EN = {
   ', {n} Legs zum Sieg': ', first to {n} legs', 'Training {level}, {n} Runden': 'Practice {level}, {n} rounds', frei: 'free',
   // Spieler
   Name: 'Name', Hinzufügen: 'Add', 'Name von {name}': 'Name of {name}', Entfernen: 'Remove', 'Wirklich?': 'Sure?', 'Noch niemand angelegt.': 'No players yet.',
-  // Vollbild
-  Vollbild: 'Full screen', 'Vollbild beenden': 'Exit full screen', 'Vollbild ist auf diesem Gerät nicht möglich': 'Full screen is not available on this device',
+  // Vollbild und Installation
+  'Als App installieren': 'Install as an app',   Vollbild: 'Full screen', 'Vollbild beenden': 'Exit full screen', 'Vollbild ist auf diesem Gerät nicht möglich': 'Full screen is not available on this device',
   // Punkteingabe
   Menü: 'Menu', 'Korrektur abbrechen': 'Cancel correction', 'Letzten Dart korrigieren': 'Correct last dart', 'Spiel beenden': 'End game', 'Wirklich beenden?': 'Really end it?',
   'Darts dieser Aufnahme': 'Darts this visit', 'Runde {n} von {total}': 'Round {n} of {total}', Geschafft: 'Checked out', '{n} Legs': '{n} legs',
@@ -50,6 +50,8 @@ export const EN = {
   Passwort: 'Password', 'Angemeldet bleiben': 'Stay signed in', Anmelden: 'Sign in', 'Anmelden, Basic Darts': 'Sign in, Basic Darts', 'Darts Anzeige': 'Darts Scoreboard', 'Darts Kamera': 'Darts Camera', 'Zur Eingabe ohne Kamera': 'Enter scores without the camera',
   // Kamera
   'Der Browser gibt die Kamera nur über HTTPS frei. Öffne diese Seite mit https:// am Anfang.': 'The browser only allows the camera over HTTPS. Open this page with https:// at the start.',
+  'Der Browser darf die Kamera nicht nutzen. Tippe auf das Zeichen links neben der Adresse, dann auf „Berechtigungen“, und erlaube die Kamera.': 'The browser may not use the camera. Tap the icon to the left of the address, then “Permissions”, and allow the camera.',
+  'Eine andere App benutzt gerade die Kamera. Schließe sie und versuche es noch einmal.': 'Another app is using the camera. Close it and try again.',
   'Der Browser darf die Kamera nicht nutzen. Erlaube sie in den Einstellungen für diese Website, auf dem iPhone über „aA“ in der Adressleiste.': 'The browser may not use the camera. Allow it in the settings for this website, on an iPhone through “aA” in the address bar.',
   'Es wurde keine Kamera gefunden.': 'No camera was found.', 'Board wird gesucht.': 'Looking for the board.', 'Liegt das Netz genau auf den Drähten? Sonst zieh die vier Punkte zurecht.': 'Does the grid sit exactly on the wires? If not, drag the four points into place.',
   'Das Board wurde nicht erkannt. Zieh die vier Punkte auf die Außenkante des Doppelrings, jeweils auf den Draht zwischen den genannten Zahlen.': 'The board was not recognised. Drag the four points to the outer edge of the double ring, each onto the wire between the numbers shown.',

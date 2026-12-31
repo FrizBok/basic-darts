@@ -1,0 +1,26 @@
+{
+ "id": "/anzeige",
+ "name": "Darts Anzeige",
+ "short_name": "Darts Anzeige",
+ "start_url": "/anzeige",
+ "display": "standalone",
+ "display_override": [
+  "fullscreen"
+ ],
+ "scope": "/",
+ "background_color": "#17120f",
+ "theme_color": "#17120f",
+ "icons": [
+  {
+   "src": "/icon.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "/icon-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

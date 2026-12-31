@@ -17,7 +17,9 @@
 
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-html { background: var(--bg); color: var(--text); font: 400 17px/1.45 "Sofia Sans", sans-serif; -webkit-text-size-adjust: 100%; }
+html { background: var(--bg); color: var(--text); font: 400 17px/1.45 "Sofia Sans", sans-serif; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  /* Android: kein Neuladen durch Herunterziehen, kein automatisch umgefärbter Dunkelmodus */
+  overscroll-behavior-y: none; color-scheme: only light; }
 body { min-height: 100dvh; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 h1, h2, .key, .rest, .turn-score, .slots, .chalk, dd, .call, .others strong, .rank strong, .line-up, .map-number, .checkout li { font-family: "Sofia Sans Extra Condensed", "Sofia Sans", sans-serif; }
 h1 { font-size: 2.5rem; line-height: 1; font-weight: 800; text-wrap: balance; }
@@ -67,7 +69,7 @@ input::placeholder { color: inherit; opacity: .5; }
 .links { display: grid; margin-top: -16px; }
 .links a { min-height: 56px; display: flex; align-items: center; border-bottom: 1px solid var(--line); text-decoration: none; font-weight: 600; }
 
-/* Spielen auf dem iPhone: Zahl, Tasten, zwei Knöpfe */
+/* Spielen auf dem Handy: Zahl, Tasten, zwei Knöpfe */
 .control.playing main { padding: 0 0 env(safe-area-inset-bottom); height: 100dvh; min-height: 540px; }
 .pad { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; min-height: 0; }
 .bar { position: relative; display: flex; justify-content: space-between; align-items: center; padding: calc(env(safe-area-inset-top) + 2px) 20px 0; background: var(--strong); color: var(--on-strong); min-height: 46px; font-size: .95rem; }
@@ -304,3 +306,54 @@ select { font: inherit; font-weight: 700; color: var(--on-strong); background: v
 .full .full-tag span, .full .grow, body:not(.full) .shrink { display: none; }
 /* Safari legt im Vollbild sein eigenes Kreuz oben links hin */
 .full .sound-tag { left: 88px; }
+
+/* Kleine Handys, vor allem Android mit eingeblendeten Browserleisten: alles bleibt ohne Scrollen erreichbar */
+@media (max-height: 640px) {
+  .control.playing main { min-height: 440px; }
+  .pad .bar { min-height: 38px; }
+  .pad .bar summary { min-height: 38px; }
+  .pad .turn { padding-bottom: 8px; }
+  .pad .turn-top { min-height: 32px; }
+  .pad .turn h1 { font-size: 1.7rem; }
+  .pad .turn-score { font-size: 4.3rem; padding-top: 2px; }
+  .pad .turn .checkout { height: 44px; display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .pad .turn .checkout ol { height: 42px; }
+  .pad .turn .checkout li { flex-basis: 72px; font-size: 1.9rem; }
+  .pad .others { padding-top: 5px; }
+  .pad .keys { padding-block: 2px; }
+  .pad .key { font-size: 1.75rem; }
+  .pad .factor { font-size: 1.35rem; margin-block: 2px; }
+  .pad .actions { padding: 4px 20px 8px; }
+  .pad .action { min-height: 46px; font-size: 1.35rem; }
+}
+
+/* Anzeige auf kleineren Tablets, quer und hochkant */
+.display:not(:has(.idle)) .full-tag { padding: 0 10px; }
+.display:not(:has(.idle)) .full-tag span { display: none; }
+.idle { padding-bottom: max(6vh, 64px); }
+.idle-links { display: flex; flex-wrap: wrap; column-gap: 32px; margin-top: 14px; }
+.idle .idle-links .plain { margin: 0; }
+@media (max-height: 720px) {
+  .idle { padding-top: 16px; }
+  .idle h1 { font-size: 3rem; margin-bottom: 8px; }
+  .idle p { font-size: 1.1rem; }
+  .qr { width: 32vh; margin-top: 14px; }
+  .rank li { font-size: 1.3rem; padding: 5px 0; }
+  .rank strong { font-size: 2rem; }
+}
+@media (orientation: portrait) and (max-height: 1000px) {
+  .idle { row-gap: 28px; }
+  .qr { width: 26vh; margin-top: 16px; }
+  .rank li { font-size: 1.3rem; padding: 6px 0; }
+  .rank li:nth-child(n+5) { display: none; }
+}
+@media (orientation: portrait) {
+  .line-up { padding-bottom: 64px; }
+  ol.line-up:has(li:nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 5vw; }
+  ol.line-up:has(li:nth-child(5)) li { font-size: min(4.6vw, 2.2rem); padding: .7vh 0; gap: 10px; }
+  ol.line-up:has(li:nth-child(5)) li:nth-child(2) { border-top: 0; }
+  ol.line-up:has(li:nth-child(5)) strong { font-size: min(8.5vw, 4.4rem); }
+  ol.line-up:has(li:nth-child(5)) .checkout li { font-size: min(3vw, 1.4rem); padding: .3vh .4em; }
+  ol.line-up:has(li:nth-child(5)) .placed { font-size: min(4.6vw, 2.2rem); }
+  ol.line-up:has(li:nth-child(5)) .legs i { width: 9px; height: 9px; }
+}

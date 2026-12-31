@@ -113,3 +113,16 @@ test('Ohne Passwort bleibt alles offen, zu kurze werden abgelehnt', async (t) =>
   assert.equal((await get('/api/state')).status, 200);
   assert.throws(() => createAuth({ dir: tmpdir(), password: '1234' }), /mindestens 6/);
 });
+
+test('Installierte Apps finden Beschreibung und Symbole ohne Anmeldung, Eingabe und Anzeige starten getrennt', async (t) => {
+  const { get } = await boot(t), ids = [];
+  for (const [file, start] of [['/manifest.webmanifest', '/'], ['/anzeige.webmanifest', '/anzeige']]) {
+    const res = await get(file);
+    assert.equal(res.status, 200, file);
+    const app = await res.json();
+    assert.equal(app.start_url, start); ids.push(app.id);
+    assert.ok(app.icons.some((i) => i.purpose === 'maskable'));
+    for (const icon of app.icons) assert.equal((await get(icon.src)).status, 200, icon.src);
+  }
+  assert.notEqual(ids[0], ids[1]);
+});
