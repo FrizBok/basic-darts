@@ -86,6 +86,18 @@ mute.addEventListener('click', () => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) player.wake(); });
 
+// Vollbild ohne Browserleisten. Ältere iPads kennen nur den Namen mit webkit davor, vom Home-Bildschirm geöffnet ist es nicht nötig.
+const page = document.documentElement, full = document.querySelector('.full-tag');
+const isFull = () => Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
+const showFull = () => { document.body.classList.toggle('full', isFull()); full.setAttribute('aria-label', isFull() ? t('Vollbild beenden') : t('Vollbild')); };
+full.hidden = !(page.requestFullscreen ?? page.webkitRequestFullscreen) || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+full.addEventListener('click', async () => {
+  try { await (isFull() ? (document.exitFullscreen ?? document.webkitExitFullscreen).call(document) : (page.requestFullscreen ?? page.webkitRequestFullscreen).call(page)); }
+  catch { toast(t('Vollbild ist auf diesem Gerät nicht möglich')); }
+});
+for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(name, showFull);
+showFull();
+
 // Nur bei mehreren Boards: kleiner Name in der Ecke, antippen zum Wechseln.
 const tag = document.querySelector('.board-tag');
 tag.addEventListener('click', () => { choosing = !choosing; draw(before); });

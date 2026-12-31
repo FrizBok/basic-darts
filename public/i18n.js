@@ -10,6 +10,8 @@ export const EN = {
   ', {n} Legs zum Sieg': ', first to {n} legs', 'Training {level}, {n} Runden': 'Practice {level}, {n} rounds', frei: 'free',
   // Spieler
   Name: 'Name', Hinzufügen: 'Add', 'Name von {name}': 'Name of {name}', Entfernen: 'Remove', 'Wirklich?': 'Sure?', 'Noch niemand angelegt.': 'No players yet.',
+  // Vollbild
+  Vollbild: 'Full screen', 'Vollbild beenden': 'Exit full screen', 'Vollbild ist auf diesem Gerät nicht möglich': 'Full screen is not available on this device',
   // Punkteingabe
   Menü: 'Menu', 'Korrektur abbrechen': 'Cancel correction', 'Letzten Dart korrigieren': 'Correct last dart', 'Spiel beenden': 'End game', 'Wirklich beenden?': 'Really end it?',
   'Darts dieser Aufnahme': 'Darts this visit', 'Runde {n} von {total}': 'Round {n} of {total}', Geschafft: 'Checked out', '{n} Legs': '{n} legs',

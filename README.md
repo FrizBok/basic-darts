@@ -19,7 +19,7 @@ Danach ist das Tool unter `http://<IP-des-Computers>:8080` erreichbar. Die IP ze
 1. **Tablet:** `http://<IP>:8080/anzeige` öffnen. Dort erscheint ein QR-Code.
 2. **Handy:** QR-Code scannen, Spieler anlegen, Spiel starten.
 
-Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Browserleiste. Damit das Tablet über HTTP nicht einschläft, schalte in seinen Einstellungen die automatische Sperre aus. Über HTTPS hält die Seite den Bildschirm selbst wach.
+Das Zeichen unten links schaltet die Anzeige auf Vollbild und zurück. Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten immer ohne Browserleiste. Damit das Tablet über HTTP nicht einschläft, schalte in seinen Einstellungen die automatische Sperre aus. Über HTTPS hält die Seite den Bildschirm selbst wach.
 
 ## Was es kann
 
