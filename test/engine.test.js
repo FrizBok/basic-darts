@@ -299,3 +299,19 @@ test('Wer den Vorschlag trifft, behält den angezeigten Weg', () => {
   assert.equal(now(play(m, T(20))), 'S9 D16');
   assert.equal(now(play(t, T(20))), 'T11 D14');
 });
+test('Die angezeigte Punktzahl ändert sich erst am Ende der Aufnahme, der Checkout sofort', () => {
+  const m = x01({ start: 301 }), shown = (s) => s.players.map((p) => p.standing);
+  assert.deepEqual(shown(play(m, T(20), T(20))), [301, 301]);
+  assert.deepEqual(shown(play(m, S(11))), [170, 301]);
+  play(m, X, X, X);
+  let s = play(m, T(20));
+  assert.deepEqual(shown(s), [170, 301]); assert.equal(s.players[0].remaining, 110);
+  assert.equal(s.players[0].checkout.map((d) => 'SDT'[d.m - 1] + d.n).join(' '), 'T20 D25');
+  undo(m); assert.deepEqual(shown(derive(m)), [170, 301]);
+  s = play(m, T(20), T(20), { n: 25, m: 2 });
+  assert.deepEqual(shown(s), [0, 301], 'Sieg');
+  const bust = play(x01({ start: 101 }), T(20), T(20));
+  assert.deepEqual(shown(bust), [101, 101]);
+  const t = training([40, 32, 40, 40, 40]);
+  assert.deepEqual(shown(play(t, S(20))), [40]); assert.deepEqual(shown(play(t, D(10))), [32]);
+});

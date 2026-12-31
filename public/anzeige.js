@@ -12,7 +12,7 @@ const legs = (m, p) => m.config.legs > 1 && el('p', { class: 'legs', 'aria-label
 const facts = (p) => el('p', { class: 'facts' }, `${t('Average {v}', { v: num(p.average) })}${p.lastVisit ? t(', zuletzt {v}', { v: p.lastVisit.bust ? t('überworfen') : p.lastVisit.score || 'Miss' }) : ''}`);
 const panel = (m, p, on, place = null) => el('section', { class: `player ${on ? 'on' : ''}` },
   el('header', {}, el('h2', {}, p.name), legs(m, p)),
-  el('p', { class: `rest ${place ? 'placed' : ''}` }, place ?? String(p.remaining)),
+  el('p', { class: `rest ${place ? 'placed' : ''}` }, place ?? String(p.standing)),
   checkoutTiles(p.checkout ?? p.later, !on || !p.checkout),
   on && !m.finished ? slots(m) : facts(p));
 
@@ -20,12 +20,12 @@ function x01(m) {
   if (m.players.length < 3) return el('div', { class: 'boards', style: `--n:${m.players.length}` }, m.players.map((p, i) => panel(m, p, i === m.current, placeOf(m, i))));
   // Ab drei Spielern: wer wirft groß, alle zusammen als ruhige Liste in fester Reihenfolge.
   return el('div', { class: 'boards crowd' }, panel(m, m.players[m.current], true),
-    el('ol', { class: 'line-up' }, m.players.map((p, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, p.name, i !== m.current && p.checkout && checkoutTiles(p.checkout, true)), legs(m, p), el('strong', { class: placeOf(m, i) ? 'placed' : '' }, placeOf(m, i) ?? String(p.remaining))))));
+    el('ol', { class: 'line-up' }, m.players.map((p, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, p.name, i !== m.current && p.checkout && checkoutTiles(p.checkout, true)), legs(m, p), el('strong', { class: placeOf(m, i) ? 'placed' : '' }, placeOf(m, i) ?? String(p.standing))))));
 }
 function training(m) {
   const p = m.players[m.current];
   return el('div', { class: 'boards crowd' },
-    el('section', { class: 'player on' }, el('header', {}, el('h2', {}, p.name)), el('p', { class: 'rest' }, String(p.remaining)), checkoutTiles(p.checkout ?? p.later, !p.checkout), slots(m)),
+    el('section', { class: 'player on' }, el('header', {}, el('h2', {}, p.name)), el('p', { class: 'rest' }, String(p.standing)), checkoutTiles(p.checkout ?? p.later, !p.checkout), slots(m)),
     el('div', { class: 'line-up' }, el('p', { class: 'round' }, t('Runde {n} von {total}', { n: m.leg, total: m.config.rounds })),
       el('p', {}, t('Geschafft')),
       el('ol', {}, m.players.map((o, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, o.name), el('strong', {}, String(o.hits)))))));

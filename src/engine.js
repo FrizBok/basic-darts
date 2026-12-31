@@ -120,6 +120,7 @@ function deriveTraining({ type, config, players: ids, darts }) {
   players.forEach((p, i) => {
     const on = i === current && !finished;
     p.remaining = on ? visit.before - visit.score : config.targets[round()];
+    p.standing = on ? visit.before : p.remaining;
     p.checkout = on ? inVisit(visit, p.remaining, 'double') : null;
     p.later = on && !p.checkout ? checkout(p.remaining, 3, 'double') ?? null : null;
   });
@@ -226,6 +227,8 @@ export function derive(match) {
   players.forEach((p, i) => {
     p.average = p.darts ? (p.scored / p.darts) * 3 : null;
     // Wer wartet, sieht schon den Weg für seine nächste volle Aufnahme.
+    // Die große Zahl bleibt während der Aufnahme stehen, erst danach zählt sie herunter.
+    p.standing = x01 && !finished && i === current ? visit.before : p.remaining;
     const on = x01 && !finished && !done(i) && p.open;
     p.checkout = !on ? null : i === current ? inVisit(visit, p.remaining, config.out) : checkout(p.remaining, 3, config.out) ?? null;
     // Reichen die Darts dieser Aufnahme nicht mehr, bleibt der Weg für die nächste sichtbar.

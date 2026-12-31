@@ -33,7 +33,7 @@ export function pad(state, refresh, links = []) {
       confirmButton(t('Spiel beenden'), t('Wirklich beenden?'), () => { unfold('menu', false); play('/end'); }, '')));
   const head = el('section', { class: `turn ${x01 ? '' : 'plain-turn'}` },
     el('div', { class: 'turn-top' }, el('h1', {}, p.name), el('ol', { class: 'slots', 'aria-label': t('Darts dieser Aufnahme') }, slots)),
-    el('p', { class: 'turn-score' }, String(x01 ? p.remaining : p.points)),
+    el('p', { class: 'turn-score' }, String(x01 ? p.standing : p.points)),
     x01 && checkoutTiles(p.checkout ?? p.later, !p.checkout));
   const others = training ? el('ul', { class: 'others' }, el('li', {}, t('Runde {n} von {total}', { n: m.leg, total: m.config.rounds })),
     m.players.map((o) => el('li', {}, el('span', {}, m.players.length > 1 ? o.name : t('Geschafft')), el('strong', {}, String(o.hits))))) : m.players.length > 1 && el('ul', { class: 'others' }, m.players.map((o, i) => i !== m.current && el('li', {},
