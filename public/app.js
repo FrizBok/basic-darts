@@ -1,0 +1,152 @@
+import { act, COLORS, confirmButton, current, el, gameName, live, num, stayAwake, svg, toast } from './common.js';
+import { pad } from './pad.js';
+import { hitMap } from './board.js';
+
+const view = document.querySelector('main'), nav = document.querySelector('nav');
+let tab = 'spiel', stats = null, chosen = null;
+const setup = { type: 'x01', players: null, start: 501, out: 'double', in: 'single', mode: 'standard', legs: 1, ...JSON.parse(localStorage.setup ?? '{}') };
+
+// Tablets fragen einmal, ob sie Anzeige oder Eingabe sein sollen.
+if (!localStorage.role && Math.min(innerWidth, innerHeight) >= 700) tab = 'geraet';
+
+const draw = () => {
+  const state = current();
+  if (!state) return;
+  document.body.dataset.tab = tab;
+  const playing = tab === 'spiel' && state.match;
+  document.body.classList.toggle('playing', Boolean(playing));
+  nav.replaceChildren(...[['spiel', 'Spiel'], ['spieler', 'Spieler'], ['statistik', 'Statistik'], ['mehr', 'Farbe & Geräte']].map(([id, label]) =>
+    el('button', { type: 'button', 'aria-current': tab === id ? 'page' : null, onclick: () => { tab = id; if (id === 'statistik') loadStats(); draw(); scrollTo(0, 0); } }, label)));
+  view.replaceChildren(...[{ spiel: () => (state.match ? pad(state, draw) : newGame(state)), spieler, statistik, mehr, geraet }[tab](state)].flat());
+};
+
+const choice = (label, key, options) => el('fieldset', { class: 'choice' }, el('legend', {}, label),
+  el('div', { class: 'options' }, options.map(([value, text]) => el('button', { type: 'button', 'aria-pressed': String(setup[key] === value),
+    onclick: () => { setup[key] = value; remember(); draw(); } }, text))));
+const remember = () => { localStorage.setup = JSON.stringify(setup); };
+
+function newGame(state) {
+  if (!state.players.length) return [el('h1', {}, 'Wer spielt mit?'), el('p', {}, 'Lege zuerst mindestens einen Spieler an.'), playerForm()];
+  const known = new Set(state.players.map((p) => p.id));
+  setup.players = (setup.players ?? state.players.slice(0, 2).map((p) => p.id)).filter((id) => known.has(id));
+  const x01 = setup.type === 'x01';
+  return [
+    el('h1', {}, 'Neues Spiel'),
+    choice('Spielart', 'type', [['x01', 'X01'], ['cricket', 'Cricket']]),
+    el('fieldset', { class: 'choice' }, el('legend', {}, 'Spieler in Wurfreihenfolge'),
+      el('div', { class: 'people' }, state.players.map((p) => {
+        const at = setup.players.indexOf(p.id);
+        return el('button', { type: 'button', 'aria-pressed': String(at >= 0), onclick: () => {
+          if (at >= 0) setup.players.splice(at, 1); else if (setup.players.length < 8) setup.players.push(p.id); else toast('Höchstens 8 Spieler');
+          remember(); draw();
+        } }, at >= 0 && el('b', {}, String(at + 1)), p.name);
+      }))),
+    x01 && choice('Startpunkte', 'start', [101, 301, 501, 701].map((v) => [v, String(v)])),
+    x01 && choice('Ende', 'out', [['double', 'Double out'], ['single', 'Single out'], ['master', 'Master out']]),
+    x01 && choice('Anfang', 'in', [['single', 'Single in'], ['double', 'Double in']]),
+    !x01 && choice('Punkte', 'mode', [['standard', 'Für mich'], ['cutthroat', 'Gegen die anderen']]),
+    choice('Legs zum Sieg', 'legs', [1, 2, 3, 4, 5].map((v) => [v, String(v)])),
+    el('button', { type: 'button', class: 'main', disabled: !setup.players.length, onclick: () => {
+      const { type, players, start, out, legs, mode } = setup;
+      act('POST', '/api/match', { type, players, config: x01 ? { start, out, in: setup.in, legs } : { mode, legs } });
+      scrollTo(0, 0);
+    } }, 'Spiel starten'),
+  ].filter(Boolean);
+}
+
+function playerForm() {
+  const input = el('input', { name: 'name', maxlength: 20, placeholder: 'Name', 'aria-label': 'Name', autocomplete: 'off', enterkeyhint: 'done' });
+  return el('form', { class: 'add', onsubmit: async (e) => {
+    e.preventDefault();
+    const res = await act('POST', '/api/players', { name: input.value });
+    if (res) { setup.players?.length < 8 && setup.players.push(res.id); remember(); draw(); if (tab === 'spieler') view.querySelector('.add input')?.focus(); }
+  } }, input, el('button', { class: 'second' }, 'Hinzufügen'));
+}
+function spieler(state) {
+  return [el('h1', {}, 'Spieler'), playerForm(),
+    state.players.length ? el('ul', { class: 'roster' }, state.players.map((p) => {
+      const input = el('input', { value: p.name, maxlength: 20, 'aria-label': `Name von ${p.name}`, autocomplete: 'off', enterkeyhint: 'done',
+        onchange: async () => { if (!await act('PATCH', `/api/players/${p.id}`, { name: input.value })) input.value = p.name; },
+        onkeydown: (e) => { if (e.key === 'Enter') input.blur(); } });
+      return el('li', {}, input, confirmButton('Entfernen', 'Wirklich?', () => act('DELETE', `/api/players/${p.id}`)));
+    })) : el('p', {}, 'Noch niemand angelegt.')];
+}
+
+async function loadStats() {
+  try { stats = await (await fetch('/api/stats', { cache: 'no-store' })).json(); } catch { toast('Statistik konnte nicht geladen werden'); }
+  if (tab === 'statistik') draw();
+}
+function statistik() {
+  if (!stats) return [el('h1', {}, 'Statistik'), el('p', {}, 'Wird geladen.')];
+  if (!stats.players.length) return [el('h1', {}, 'Statistik'), el('p', {}, 'Lege Spieler an und spiel ein Match, dann stehen hier Werte.')];
+  const p = stats.players.find((q) => q.id === chosen) ?? stats.players[0], s = p.stats;
+  const row = (label, value) => el('div', {}, el('dt', {}, label), el('dd', {}, value ?? '–'));
+  const thrown = Object.values(s.hits).some((h) => Object.values(h).some(Boolean));
+  return [
+    el('h1', {}, 'Statistik'),
+    el('div', { class: 'options who' }, stats.players.map((q) => el('button', { type: 'button', 'aria-pressed': String(q === p), onclick: () => { chosen = q.id; draw(); } }, q.name))),
+    !s.matches ? el('p', {}, `${p.name} hat noch kein Spiel gemacht.`) : el('div', { class: 'sheet' },
+      el('dl', { class: 'figures lead' }, row('3-Dart-Average', num(s.x01.average)), row('Siege', `${s.wins} von ${s.decided}`), row('Doppelquote', s.x01.checkoutRate === null ? '–' : `${num(s.x01.checkoutRate)} %`)),
+      thrown && hitMap(s.hits),
+      s.history.length > 1 && trend(s.history),
+      el('h2', {}, 'X01'),
+      el('dl', { class: 'figures' }, row('Erste 9 Darts', num(s.x01.first9)), row('Höchste Aufnahme', s.x01.highestVisit), row('Höchster Checkout', s.x01.highestCheckout),
+        row('Bestes Leg', s.x01.bestLeg && `${s.x01.bestLeg} Darts`), row('180er', String(s.x01.s180)), row('140 und mehr', String(s.x01.s140)), row('100 und mehr', String(s.x01.s100)), row('60 und mehr', String(s.x01.s60))),
+      el('h2', {}, 'Cricket'),
+      el('dl', { class: 'figures' }, row('Treffer pro Runde', num(s.cricket.mpr, 2)), row('Beste Runde', s.cricket.bestVisit && `${s.cricket.bestVisit} Treffer`))),
+    el('h2', {}, 'Letzte Spiele'),
+    stats.matches.length ? el('ul', { class: 'log' }, stats.matches.map((g) => el('li', {},
+      el('div', {}, el('strong', {}, g.players.map((q) => q.name).join(' gegen ')),
+        el('p', {}, `${g.winner ? `${g.winner} gewinnt` : g.running ? 'Läuft gerade' : 'Abgebrochen'}, ${gameName(g)}`),
+        el('p', {}, new Date(g.startedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }))),
+      !g.running && confirmButton('Löschen', 'Wirklich?', async () => { if (await act('DELETE', `/api/matches/${g.id}`)) loadStats(); })))) : el('p', {}, 'Noch keine Spiele.'),
+  ].filter(Boolean);
+}
+
+/** Average je Spiel als Linie, ältestes links. */
+function trend(history) {
+  const W = 340, H = 130, L = 30, top = Math.max(10, Math.ceil(Math.max(...history.map((h) => h.average)) / 20) * 20);
+  const x = (i) => L + 8 + i * (W - L - 20) / (history.length - 1), y = (v) => 110 - v / top * 95;
+  const note = el('p', { class: 'map-note', role: 'status' }, 'Tippe einen Punkt an, um das Spiel zu sehen.');
+  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'trend', role: 'img', 'aria-label': `Average je Spiel: ${history.map((h) => num(h.average)).join(', ')}` },
+    [0, top / 2, top].map((v) => [svg('line', { x1: L, x2: W, y1: y(v), y2: y(v), class: 'grid' }), svg('text', { x: L - 6, y: y(v) + 4, class: 'tick' }, String(v))]),
+    svg('polyline', { points: history.map((h, i) => `${x(i)},${y(h.average)}`).join(' '), class: 'line' }),
+    history.map((h, i) => {
+      const show = () => { note.textContent = `${new Date(h.at).toLocaleDateString('de-DE')}: ${num(h.average)} bei ${h.start}${h.won ? ', gewonnen' : ''}`; };
+      return svg('g', { onclick: show, onpointerenter: show }, svg('circle', { cx: x(i), cy: y(h.average), r: 14, fill: 'transparent' }), svg('circle', { cx: x(i), cy: y(h.average), r: 4.5, class: 'dot' }));
+    }));
+  return el('figure', { class: 'map' }, el('figcaption', {}, `Average der letzten ${history.length} X01-Spiele`), root, note);
+}
+
+const role = (value, go) => () => { localStorage.role = value; if (go) location.href = go; else { tab = 'spiel'; draw(); } };
+function geraet() {
+  return [el('h1', {}, 'Wofür nutzt du dieses Gerät?'),
+    el('button', { type: 'button', class: 'main', onclick: role('anzeige', '/anzeige') }, 'Als Punkteanzeige'),
+    el('button', { type: 'button', class: 'second', onclick: role('eingabe') }, 'Zum Eingeben')];
+}
+function mehr(state) {
+  const { host, https } = state.info, camera = `https://${/^(localhost|127\.)/.test(location.hostname) ? 'localhost' : location.hostname || host}:${https}/kamera`;
+  return [
+    el('h1', {}, 'Farbe'),
+    el('div', { class: 'swatches' }, Object.entries(COLORS).map(([id, label]) => el('button', { type: 'button', 'data-color': id, 'aria-pressed': String(state.color === id),
+      onclick: () => act('PUT', '/api/settings', { color: id }) }, label))),
+    el('h2', {}, 'Geräte'),
+    el('p', {}, 'Die Farbe und jeder Wurf erscheinen sofort auf allen verbundenen Geräten.'),
+    el('a', { class: 'second', href: '/anzeige' }, 'Punkteanzeige öffnen'),
+    el('h2', {}, 'Kamera am Board'),
+    el('p', {}, 'Das iPhone steht fest auf einem Stativ und trägt Treffer selbst ein. Diese Funktion ist experimentell.'),
+    el('p', {}, 'Safari warnt beim ersten Öffnen vor dem Zertifikat. Tippe auf „Details einblenden“ und dann auf „diese Website öffnen“.'),
+    el('a', { class: 'second', href: camera }, 'Kamera öffnen'),
+    el('p', {}, el('a', { href: '/zertifikat' }, 'Zertifikat laden'), ', um die Warnung dauerhaft loszuwerden. Die Schritte stehen in der README.'),
+  ];
+}
+
+let wasPlaying = null;
+live((state) => {
+  // Nicht neu zeichnen, während jemand tippt; sonst verliert das Feld den Fokus.
+  if (document.activeElement?.tagName === 'INPUT' && tab === 'spieler' && document.activeElement.value) return;
+  if (tab === 'statistik' && wasPlaying !== state.match?.throws) loadStats();
+  wasPlaying = state.match?.throws;
+  draw();
+});
+stayAwake();

@@ -1,0 +1,138 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMatch, applyDart, undo, next, fix, derive, checkout } from '../src/engine.js';
+
+const D = (n) => ({ n, m: 2 }), T = (n) => ({ n, m: 3 }), S = (n) => ({ n, m: 1 }), X = { n: 0, m: 0 };
+const x01 = (config = {}, players = ['a', 'b']) => createMatch({ type: 'x01', players, config });
+const cricket = (config = {}, players = ['a', 'b']) => createMatch({ type: 'cricket', players, config });
+const play = (m, ...darts) => { darts.forEach((d) => applyDart(m, d)); return derive(m); };
+
+test('x01 zieht Punkte ab und wechselt nach drei Darts', () => {
+  const s = play(x01(), T(20), T(20), T(20));
+  assert.equal(s.players[0].remaining, 321);
+  assert.equal(s.current, 1);
+  assert.equal(s.players[0].lastVisit.score, 180);
+});
+
+test('Überwerfen setzt den Rest auf den Stand vor der Aufnahme zurück', () => {
+  const s = play(x01({ start: 101 }), S(20), S(20), S(20), X, X, X, T(20));
+  assert.equal(s.players[0].remaining, 41);
+  assert.equal(s.players[0].lastVisit.bust, true);
+  assert.equal(s.current, 1);
+});
+
+test('Double out: Rest 1 und Null ohne Doppel sind überworfen', () => {
+  let s = play(x01({ start: 101 }), T(20), S(20), S(20));
+  assert.equal(s.players[0].remaining, 101, 'Rest 1');
+  s = play(x01({ start: 101 }), T(20), S(20), S(1), X, X, X, S(20));
+  assert.equal(s.players[0].remaining, 20, 'Null ohne Doppel');
+});
+
+test('Checkout auf Doppel gewinnt das Match, Bull zählt als Doppel', () => {
+  const s = play(x01({ start: 101 }), S(1), X, S(10), X, X, X, S(20), S(20), { n: 25, m: 2 });
+  assert.equal(s.finished, true);
+  assert.equal(s.winner, 0);
+});
+
+test('Single out erlaubt Ende auf einem Single, Master out auf Triple', () => {
+  assert.equal(play(x01({ start: 101, out: 'single' }), T(20), S(20), S(20)).players[0].remaining, 1);
+  assert.equal(play(x01({ start: 101, out: 'single' }), T(20), S(20), S(20), X, X, X, S(1)).winner, 0);
+  assert.equal(play(x01({ start: 101, out: 'master' }), T(20), S(11), T(10)).winner, 0);
+});
+
+test('Double in: erst ein Doppel eröffnet', () => {
+  const s = play(x01({ start: 101, in: 'double' }), S(20), D(20), S(5));
+  assert.equal(s.players[0].remaining, 56);
+});
+
+test('Legs: Anwurf wechselt und der Rest beginnt neu', () => {
+  const m = x01({ start: 101, legs: 2 });
+  let s = play(m, T(17), { n: 25, m: 2 });
+  assert.equal(s.finished, false);
+  assert.equal(s.players[0].legs, 1);
+  assert.equal(s.current, 1);
+  assert.equal(s.players[0].remaining, 101);
+  s = play(m, X, X, X, T(17), { n: 25, m: 2 });
+  assert.equal(s.winner, 0);
+});
+
+test('Nach Spielende werden keine Darts mehr angenommen', () => {
+  const m = x01({ start: 101 });
+  play(m, T(17), { n: 25, m: 2 });
+  assert.throws(() => applyDart(m, S(1)), /beendet/);
+});
+
+test('Ungültige Würfe werden abgelehnt', () => {
+  const m = x01();
+  for (const d of [{ n: 21, m: 1 }, { n: 25, m: 3 }, { n: 20, m: 0 }, { n: 0, m: 1 }, { n: '20', m: 1 }, null]) {
+    assert.throws(() => applyDart(m, d), /Ungültig/);
+  }
+});
+
+test('Weiter füllt die Aufnahme mit Fehlwürfen, Zurück entfernt sie gemeinsam', () => {
+  const m = x01();
+  applyDart(m, S(20)); next(m);
+  assert.equal(derive(m).current, 1);
+  assert.equal(derive(m).players[0].darts, 3);
+  undo(m);
+  const s = derive(m);
+  assert.equal(s.current, 0);
+  assert.equal(s.visit.length, 1);
+});
+
+test('Zurück holt auch einen Matchgewinn zurück', () => {
+  const m = x01({ start: 101 });
+  play(m, T(17), { n: 25, m: 2 });
+  undo(m);
+  assert.equal(derive(m).finished, false);
+  assert.equal(derive(m).players[0].remaining, 50);
+});
+
+test('Korrigieren ersetzt den letzten Dart', () => {
+  const m = x01();
+  play(m, S(20)); fix(m, T(20));
+  assert.equal(derive(m).players[0].remaining, 441);
+});
+
+test('Checkout-Vorschläge', () => {
+  const v = (r, d, o) => checkout(r, d, o)?.map((x) => 'SDT'[x.m - 1] + x.n).join(' ');
+  assert.equal(v(170, 3, 'double'), 'T20 T20 D25');
+  assert.equal(v(40, 3, 'double'), 'D20');
+  assert.equal(v(169, 3, 'double'), undefined);
+  assert.equal(v(100, 1, 'double'), undefined);
+  assert.equal(v(20, 1, 'single'), 'S20');
+  assert.equal(v(100, 2, 'double'), 'T20 D20');
+});
+
+test('Cricket: Treffer schließen, Überschuss punktet solange der Gegner offen ist', () => {
+  const m = cricket();
+  let s = play(m, T(20), S(20), S(5));
+  assert.equal(s.players[0].marks[20], 3);
+  assert.equal(s.players[0].points, 20);
+  s = play(m, T(20), X, X, T(20));
+  assert.equal(s.players[0].points, 20);
+});
+
+test('Cricket: Sieg nur mit allen Feldern zu und mindestens gleich vielen Punkten', () => {
+  const m = cricket();
+  play(m, T(20), T(20), X, X, X, X); // a: 60
+  const B = { n: 25, m: 2 };
+  let s = play(m, X, X, X, T(20), T(19), T(18), X, X, X, T(17), T(16), T(15), X, X, X, B, B);
+  assert.equal(s.finished, false, 'b liegt nach Punkten zurück');
+  s = play(m, B);
+  assert.equal(s.players[1].points, 75);
+  assert.equal(s.winner, 1);
+});
+
+test('Cut-throat: Punkte gehen an offene Gegner', () => {
+  const s = play(cricket({ mode: 'cutthroat' }, ['a', 'b', 'c']), T(20), S(20), X);
+  assert.deepEqual(s.players.map((p) => p.points), [0, 20, 20]);
+});
+
+test('Einstellungen werden geprüft', () => {
+  assert.throws(() => x01({ start: 100 }));
+  assert.throws(() => x01({ legs: 0 }));
+  assert.throws(() => x01({}, []));
+  assert.throws(() => x01({}, ['a', 'a']));
+  assert.throws(() => createMatch({ type: 'golf', players: ['a'] }));
+});

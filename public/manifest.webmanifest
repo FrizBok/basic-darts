@@ -1,0 +1,2 @@
+{ "name": "Basic Darts", "short_name": "Darts", "start_url": "/", "display": "standalone", "background_color": "#17120f", "theme_color": "#17120f",
+  "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png" }] }

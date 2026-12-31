@@ -1,0 +1,77 @@
+# Basic Darts
+
+Darts-Zähler für zu Hause: Du tippst auf dem iPhone, der Punktestand steht auf dem iPad. Läuft als ein Docker-Container im eigenen Netz, ohne Konto und ohne Internet.
+
+![Anzeige auf dem iPad](docs/anzeige-x01.png)
+
+## Starten
+
+Du brauchst Docker (Docker Desktop, Linux oder den Container Manager auf einer Synology).
+
+```sh
+git clone https://github.com/FrizBok/basic-darts.git
+cd basic-darts
+docker compose up -d --build
+```
+
+Danach ist das Tool unter `http://<IP-des-Computers>:8080` erreichbar. Die IP zeigt unter Windows `ipconfig` (IPv4-Adresse). Alle Geräte müssen im selben WLAN sein. Fragt die Windows-Firewall, erlaube den Zugriff für private Netzwerke.
+
+1. **iPad:** `http://<IP>:8080/anzeige` öffnen. Dort erscheint ein QR-Code.
+2. **iPhone:** QR-Code scannen, Spieler anlegen, Spiel starten.
+
+Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Safari-Leiste. Damit das iPad über HTTP nicht einschläft, stell unter Einstellungen, Anzeige & Helligkeit die automatische Sperre auf „Nie“. Über HTTPS hält die Seite den Bildschirm selbst wach.
+
+## Was es kann
+
+- **X01:** 101, 301, 501, 701 mit Single, Double oder Master out, Single oder Double in, Legs, Checkout-Vorschläge
+- **Cricket:** Standard und Cut-throat, mit Legs
+- 1 bis 8 Spieler, Zurück, Korrigieren des letzten Darts, Revanche
+- Jede Eingabe und jedes Zurück erscheint sofort auf allen Geräten
+- **Statistik:** Average, erste 9 Darts, Doppelquote, höchster Checkout, bestes Leg, 180er, Treffer pro Runde, Trefferkarte und Verlauf
+- **Farben:** Rot, Blau, Grün, Lila, Orange, Gold
+
+„Weiter“ beendet eine Aufnahme und zählt die übrigen Darts als daneben.
+
+| Eingabe | Cricket | Statistik | Farben |
+|---|---|---|---|
+| ![Eingabe X01](docs/eingabe-x01.png) | ![Eingabe Cricket](docs/eingabe-cricket.png) | ![Statistik](docs/statistik.png) | ![Farben](docs/farben.png) |
+
+## Kamera am Board (experimentell)
+
+Ein iPhone auf einem Stativ erkennt die Darts und trägt sie ein. Öffne dafür in der App „Farbe & Geräte“ und dann „Kamera öffnen“.
+
+1. Etwa einen Meter vor dem Board aufstellen, **schräg von der Seite oder von unten**. Von vorn verdeckt der Dart seine eigene Spitze.
+2. Darts ziehen, „Board suchen“ tippen und prüfen, ob das Netz auf den Drähten liegt. Sonst die vier Punkte verschieben.
+3. Erkennung starten und werfen. Nach dem Ziehen der Darts ist automatisch der nächste Spieler dran.
+
+Grenzen:
+
+- Getestet wurde bisher **nur mit künstlich berechneten Bildern**, nicht an einem echten Board. Dort stimmten 46 von 48 Feldern. In echt ist die Quote vermutlich niedriger, je nach Licht, Winkel und Kamera.
+- Das Board braucht rote und grüne Ringe, die 20 muss oben sein.
+- Darts, die dicht hinter einem anderen stecken, kann eine einzelne Kamera nicht sehen. Einen falschen Dart berichtigst du mit „Korrigieren“.
+- Fliegen alle drei Darts am Board vorbei, tippe „Weiter“.
+
+### Zertifikat
+
+Safari gibt die Kamera nur über HTTPS frei. Der Container stellt sich dafür selbst ein Zertifikat aus, vor dem Safari warnt. „Details einblenden“ und „diese Website öffnen“ genügt.
+
+Ohne Warnung geht es so: `http://<IP>:8080/zertifikat` auf dem iPhone öffnen, das Profil unter Einstellungen, Allgemein, VPN & Geräteverwaltung installieren und danach unter Allgemein, Info, Zertifikatsvertrauenseinstellungen einschalten. Der private Schlüssel dazu liegt nur im Datenspeicher deines Containers. Wer ihn hat, könnte sich gegenüber deinem iPhone als beliebige Website ausgeben, also gib den Datenspeicher nicht weiter.
+
+## Einstellungen
+
+Ports oder eine feste Adresse änderst du in `.env` (Vorlage: `.env.example`).
+
+Die Daten liegen im Docker-Volume `basic-darts_darts-data` und überstehen Updates. `docker compose down -v` löscht sie.
+
+```sh
+# Sicherung
+docker cp basic-darts:/data ./darts-sicherung
+# Update
+git pull && docker compose up -d --build
+```
+
+Es gibt keine Anmeldung: Jeder im WLAN kann mitschreiben. Gib die Ports deshalb nicht im Router nach außen frei.
+
+## Entwickeln
+
+Node 22 oder neuer: `npm install`, `npm start`, `npm test`. `src/engine.js` enthält die Regeln, `public/vision.js` die Kameraerkennung.

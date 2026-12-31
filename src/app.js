@@ -1,0 +1,183 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { extname, join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import QRCode from 'qrcode';
+import { applyDart, createMatch, derive, fix, next, undo } from './engine.js';
+import { playerStats } from './stats.js';
+
+const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
+export const COLORS = ['rot', 'blau', 'gruen', 'lila', 'orange', 'gold'];
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
+
+class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+const fail = (status, message) => { throw new HttpError(status, message); };
+
+// Nur Dateien, die beim Start in public/ liegen, sind abrufbar.
+function loadPublic(dir = PUBLIC, prefix = '') {
+  const files = {};
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) Object.assign(files, loadPublic(full, `${prefix}/${name}`));
+    else files[`${prefix}/${name}`] = full;
+  }
+  return files;
+}
+
+export function createApp({ store, ports, tls = null, publicHost = '' }) {
+  const { base, matches } = store;
+  const files = loadPublic();
+  const pages = { '/': '/index.html', '/anzeige': '/anzeige.html', '/kamera': '/kamera.html' };
+  const clients = new Set();
+  const nameOf = (id) => base.players.find((p) => p.id === id)?.name ?? 'Unbekannt';
+  const active = () => matches.find((m) => !m.closed) ?? null;
+  const running = () => active() ?? fail(409, 'Es läuft gerade kein Spiel');
+
+  const view = (m) => {
+    if (!m) return null;
+    const { log, ...s } = derive(m);
+    return { id: m.id, ...s, throws: m.darts.length, last: log.at(-1) ?? null, players: s.players.map((p) => ({ ...p, name: nameOf(p.id) })) };
+  };
+  let rev = Date.now(); // steigt auch über Neustarts hinweg, damit Geräte alte Stände verwerfen
+  const snapshot = () => ({
+    rev,
+    color: base.color,
+    players: base.players.filter((p) => !p.archived).map(({ id, name }) => ({ id, name })),
+    match: view(active()),
+    info: { host: publicHost || tls?.lanHost || null, http: ports.http, https: ports.https },
+  });
+  const publish = () => { rev += 1; const data = `data: ${JSON.stringify(snapshot())}\n\n`; for (const c of clients) c.write(data); };
+  const beat = setInterval(() => { for (const c of clients) c.write('event: da\ndata: 1\n\n'); }, 5000);
+  beat.unref();
+
+  const checkName = (raw, own) => {
+    const name = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : '';
+    if (!name) fail(400, 'Gib einen Namen ein');
+    if (name.length > 20) fail(400, 'Der Name darf höchstens 20 Zeichen haben');
+    if (base.players.some((p) => !p.archived && p.id !== own && p.name.toLowerCase() === name.toLowerCase())) fail(400, `${name} gibt es schon`);
+    return name;
+  };
+  const player = (id) => base.players.find((p) => p.id === id && !p.archived) ?? fail(404, 'Diesen Spieler gibt es nicht');
+  const start = (body) => {
+    if (body.players?.some?.((id) => !base.players.some((p) => p.id === id && !p.archived))) fail(400, 'Diesen Spieler gibt es nicht');
+    const m = { id: randomUUID(), startedAt: Date.now(), ...createMatch(body) };
+    store.addMatch(m);
+    return { id: m.id };
+  };
+  const change = (fn) => (body) => { const m = running(); fn(m, body); store.saveMatch(m); return { ok: true }; };
+  const close = (m) => { if (m.darts.length) { m.closed = true; store.saveMatch(m); } else store.removeMatch(m); };
+
+  const routes = {
+    'GET /api/state': () => snapshot(),
+    'GET /api/stats': () => ({
+      players: snapshot().players.map((p) => ({ ...p, stats: playerStats(p.id, matches) })),
+      matches: matches.filter((m) => m.darts.length).slice(-15).reverse().map((m) => {
+        const s = derive(m);
+        return { id: m.id, type: m.type, config: m.config, startedAt: m.startedAt, running: !m.closed,
+          winner: s.finished ? nameOf(m.players[s.winner]) : null, players: s.players.map((p) => ({ name: nameOf(p.id), legs: p.legs })) };
+      }),
+    }),
+    'POST /api/players': (body) => {
+      const p = { id: randomUUID(), name: checkName(body.name) };
+      base.players.push(p); store.saveBase();
+      return p;
+    },
+    'PATCH /api/players/:id': (body, id) => { const p = player(id); p.name = checkName(body.name, id); store.saveBase(); return p; },
+    'DELETE /api/players/:id': (body, id) => {
+      const p = player(id);
+      if (active()?.players.includes(id)) fail(409, `${p.name} spielt gerade mit. Beende zuerst das Spiel.`);
+      p.archived = true; store.saveBase();
+      return { ok: true };
+    },
+    'PUT /api/settings': (body) => {
+      if (!COLORS.includes(body.color)) fail(400, 'Diese Farbe gibt es nicht');
+      base.color = body.color; store.saveBase();
+      return { ok: true };
+    },
+    'POST /api/match': (body) => { if (active()) fail(409, 'Es läuft schon ein Spiel'); return start(body); },
+    'POST /api/match/dart': change((m, body) => applyDart(m, body)),
+    'POST /api/match/undo': change((m) => undo(m)),
+    'POST /api/match/next': change((m) => next(m)),
+    'POST /api/match/fix': change((m, body) => fix(m, body)),
+    'POST /api/match/end': () => { close(running()); return { ok: true }; },
+    'POST /api/match/rematch': () => {
+      const m = running();
+      if (!derive(m).finished) fail(409, 'Das Spiel läuft noch');
+      const [first, ...rest] = m.players;
+      close(m);
+      return start({ type: m.type, config: m.config, players: [...rest, first] });
+    },
+    'DELETE /api/matches/:id': (body, id) => {
+      const m = matches.find((x) => x.id === id && x.closed) ?? fail(404, 'Dieses Spiel gibt es nicht');
+      store.removeMatch(m);
+      return { ok: true };
+    },
+  };
+
+  const readBody = async (req) => {
+    if (req.method === 'GET') return {};
+    const chunks = []; let size = 0;
+    for await (const c of req) { size += c.length; if (size > 20000) fail(413, 'Anfrage zu groß'); chunks.push(c); }
+    if (!size) return {};
+    // Erzwingt bei fremden Webseiten eine CORS-Prüfung, die hier immer fehlschlägt.
+    if (!req.headers['content-type']?.startsWith('application/json')) fail(415, 'JSON erwartet');
+    let body;
+    try { body = JSON.parse(Buffer.concat(chunks)); } catch { fail(400, 'Ungültiges JSON'); }
+    return body && typeof body === 'object' ? body : fail(400, 'Ungültige Anfrage');
+  };
+  const sameOrigin = (req) => {
+    const { origin, host } = req.headers;
+    if (origin && origin !== `http://${host}` && origin !== `https://${host}`) fail(403, 'Fremde Herkunft');
+  };
+
+  async function handle(req, res) {
+    const json = (status, data) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(data)); };
+    try {
+      const url = new URL(req.url, 'http://x');
+      const path = url.pathname;
+      const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+      tls?.learn(host)?.catch((e) => console.error('Zertifikat:', e.message));
+
+      if (path === '/api/events') {
+        req.socket.setNoDelay(true);
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
+        res.write(`retry: 1500\ndata: ${JSON.stringify(snapshot())}\n\n`);
+        clients.add(res);
+        req.on('close', () => clients.delete(res));
+        return;
+      }
+      if (path === '/api/qr.svg') {
+        const local = /^(localhost|127\.)/.test(host);
+        const target = publicHost || (local ? tls?.lanHost : host);
+        if (!target) fail(404, 'Heimnetz-Adresse noch unbekannt');
+        const svg = await QRCode.toString(`http://${target}:${ports.http}/`, { type: 'svg', margin: 2 });
+        res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' });
+        return res.end(svg);
+      }
+      if (path === '/zertifikat' && tls) {
+        res.writeHead(200, { 'content-type': 'application/x-x509-ca-cert', 'content-disposition': 'attachment; filename="basic-darts.crt"' });
+        return res.end(tls.ca);
+      }
+      if (path.startsWith('/api/')) {
+        const direct = `${req.method} ${path}`;
+        const [, , group, id] = path.split('/');
+        const route = Object.hasOwn(routes, direct) ? routes[direct] : routes[`${req.method} /api/${group}/:id`];
+        if (!route) fail(404, 'Nicht gefunden');
+        if (req.method !== 'GET') sameOrigin(req);
+        const result = route(await readBody(req), id);
+        if (req.method === 'GET') return json(200, result);
+        publish();
+        return json(200, { ...result, state: snapshot() }); // der Auslöser muss nicht auf die Live-Verbindung warten
+      }
+      const file = req.method === 'GET' && files[Object.hasOwn(pages, path) ? pages[path] : path];
+      if (!file) fail(404, 'Nicht gefunden');
+      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': path.startsWith('/fonts/') ? 'max-age=31536000' : 'no-cache' });
+      res.end(readFileSync(file));
+    } catch (e) {
+      // Regelverstöße aus der Spiellogik sind Eingabefehler, keine Serverfehler.
+      if (!res.headersSent) json(e.status ?? 400, { error: e.message }); else res.end();
+    }
+  }
+  return { handle, snapshot, close: () => { clearInterval(beat); for (const c of clients) c.end(); } };
+}

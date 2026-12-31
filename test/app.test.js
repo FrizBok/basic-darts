@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { X509Certificate } from 'node:crypto';
+import http from 'node:http';
+import { createApp } from '../src/app.js';
+import { openStore } from '../src/store.js';
+import { isLanHost, createTls } from '../src/tls.js';
+
+async function boot(t, dir = mkdtempSync(join(tmpdir(), 'darts-'))) {
+  const app = createApp({ store: openStore(dir), ports: { http: 8080, https: 8443 } });
+  const server = http.createServer(app.handle);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  t.after(() => { app.close(); server.closeAllConnections(); server.close(); rmSync(dir, { recursive: true, force: true }); });
+  const call = async (method, path, body) => {
+    const res = await fetch(base + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+    return { status: res.status, body: await res.json().catch(() => null) };
+  };
+  return { base, call, dir };
+}
+const setup = async (call) => {
+  const a = (await call('POST', '/api/players', { name: 'Anna' })).body.id;
+  const b = (await call('POST', '/api/players', { name: 'Ben' })).body.id;
+  await call('POST', '/api/match', { type: 'x01', players: [a, b], config: { start: 101 } });
+  return [a, b];
+};
+
+test('Spieler anlegen, umbenennen, entfernen; doppelte und leere Namen ablehnen', async (t) => {
+  const { call } = await boot(t);
+  const { body } = await call('POST', '/api/players', { name: '  Anna ' });
+  assert.equal(body.name, 'Anna');
+  assert.equal((await call('POST', '/api/players', { name: 'anna' })).status, 400);
+  assert.equal((await call('POST', '/api/players', { name: ' ' })).status, 400);
+  await call('PATCH', `/api/players/${body.id}`, { name: 'Anne' });
+  assert.equal((await call('GET', '/api/state')).body.players[0].name, 'Anne');
+  await call('DELETE', `/api/players/${body.id}`);
+  assert.equal((await call('GET', '/api/state')).body.players.length, 0);
+});
+
+test('Ein Match läuft über die API und überlebt einen Neustart', async (t) => {
+  const { call, dir } = await boot(t);
+  await setup(call);
+  await call('POST', '/api/match/dart', { n: 17, m: 3 });
+  let s = (await call('GET', '/api/state')).body.match;
+  assert.equal(s.players[0].remaining, 50);
+  assert.equal(s.players[0].name, 'Anna');
+  const again = createApp({ store: openStore(dir), ports: { http: 1, https: 2 } });
+  assert.equal(again.snapshot().match.players[0].remaining, 50);
+  again.close();
+  await call('POST', '/api/match/dart', { n: 25, m: 2 });
+  s = (await call('GET', '/api/state')).body.match;
+  assert.equal(s.finished, true);
+  const stats = (await call('GET', '/api/stats')).body;
+  assert.equal(stats.players.find((p) => p.name === 'Anna').stats.wins, 1);
+  assert.equal(stats.matches[0].winner, 'Anna');
+});
+
+test('Zweites Match wird abgelehnt, solange eines läuft; Revanche startet mit Tausch', async (t) => {
+  const { call } = await boot(t);
+  const [a, b] = await setup(call);
+  assert.equal((await call('POST', '/api/match', { type: 'cricket', players: [a, b] })).status, 409);
+  await call('POST', '/api/match/dart', { n: 17, m: 3 });
+  assert.equal((await call('POST', '/api/match/rematch')).status, 409);
+  await call('POST', '/api/match/dart', { n: 25, m: 2 });
+  await call('POST', '/api/match/rematch');
+  const { match } = (await call('GET', '/api/state')).body;
+  assert.deepEqual(match.players.map((p) => p.id), [b, a]);
+});
+
+test('Leeres Match hinterlässt beim Beenden keine Spuren', async (t) => {
+  const { call } = await boot(t);
+  await setup(call);
+  await call('POST', '/api/match/end');
+  assert.equal((await call('GET', '/api/state')).body.match, null);
+  assert.equal((await call('GET', '/api/stats')).body.matches.length, 0);
+});
+
+test('Unbekannte Spieler, falsche Farben, falscher Inhaltstyp und Pfad-Tricks werden abgelehnt', async (t) => {
+  const { call, base } = await boot(t);
+  assert.equal((await call('POST', '/api/match', { type: 'x01', players: ['nope'] })).status, 400);
+  assert.equal((await call('PUT', '/api/settings', { color: 'pink' })).status, 400);
+  assert.equal((await call('PUT', '/api/settings', { color: 'gold' })).status, 200);
+  assert.equal((await fetch(base + '/api/players', { method: 'POST', body: '{"name":"x"}' })).status, 415);
+  const raw = await new Promise((r) => http.get(base + '/%2e%2e/package.json', (res) => { res.resume(); r(res.statusCode); }));
+  assert.equal(raw, 404);
+});
+
+test('Live-Verbindung liefert Änderungen sofort', async (t) => {
+  const { call, base } = await boot(t);
+  const res = await fetch(base + '/api/events');
+  const reader = res.body.getReader();
+  const read = async () => new TextDecoder().decode((await reader.read()).value);
+  assert.match(await read(), /"color":"rot"/);
+  await call('PUT', '/api/settings', { color: 'lila' });
+  assert.match(await read(), /"color":"lila"/);
+  await setup(call);
+  for (let i = 0; i < 3; i++) await read();
+  await call('POST', '/api/match/dart', { n: 20, m: 3 });
+  assert.match(await read(), /"remaining":41/);
+  await call('POST', '/api/match/undo');
+  assert.doesNotMatch(await read(), /"remaining":41/, 'Zurück erscheint ebenfalls sofort');
+  await reader.cancel();
+});
+
+test('Nur Heimnetz-Adressen kommen ins Zertifikat', async (t) => {
+  for (const h of ['192.168.1.20', '10.0.0.4', '172.20.1.1', 'nas.local', 'laptop', 'nas.fritz.box']) assert.ok(isLanHost(h), h);
+  for (const h of ['8.8.8.8', 'evil.com', '172.32.0.1', '999.168.1.1', '', 'a b']) assert.ok(!isLanHost(h), h);
+  const dir = mkdtempSync(join(tmpdir(), 'darts-tls-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const tls = await createTls(dir);
+  await tls.learn('192.168.1.20');
+  const cert = new X509Certificate(tls.options.cert), ca = new X509Certificate(tls.ca);
+  assert.equal(cert.checkIP('192.168.1.20'), '192.168.1.20');
+  assert.ok(cert.verify(ca.publicKey));
+  assert.ok(ca.ca && !cert.ca);
+  assert.ok(cert.checkIssued(ca));
+  assert.equal((await createTls(dir)).ca, tls.ca, 'CA bleibt nach Neustart gleich');
+});

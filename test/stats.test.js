@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMatch, applyDart } from '../src/engine.js';
+import { playerStats } from '../src/stats.js';
+
+const X = { n: 0, m: 0 }, B = { n: 25, m: 2 };
+const mk = (type, config, darts, players = ['a', 'b']) => {
+  const m = createMatch({ type, players, config });
+  darts.forEach((d) => applyDart(m, d));
+  return m;
+};
+
+test('x01-Werte: Average, First 9, Checkout, Bestes Leg, Doppelquote', () => {
+  const m = mk('x01', { start: 101 }, [{ n: 17, m: 3 }, X, X, X, X, X, X, B]);
+  const s = playerStats('a', [m]);
+  assert.equal(s.matches, 1); assert.equal(s.wins, 1);
+  assert.equal(s.x01.darts, 5);
+  assert.equal(s.x01.average, 60.6);
+  assert.equal(s.x01.bestLeg, 5);
+  assert.equal(s.x01.highestCheckout, 50);
+  assert.equal(s.x01.checkoutAttempts, 4); // zweimal Rest 50, dann Fehlwurf und Treffer
+  assert.equal(s.x01.checkoutRate, 25);
+  assert.equal(playerStats('b', [m]).wins, 0);
+});
+
+test('Überworfene Aufnahmen zählen null Punkte, aber drei Darts zählen real', () => {
+  const m = mk('x01', { start: 101 }, [{ n: 20, m: 3 }, { n: 20, m: 3 }]);
+  const s = playerStats('a', [m]);
+  assert.equal(s.x01.darts, 2);
+  assert.equal(s.x01.average, 0);
+});
+
+test('180er und Bereiche', () => {
+  const T = { n: 20, m: 3 };
+  const s = playerStats('a', [mk('x01', { start: 501 }, [T, T, T, X, X, X, T, T, { n: 20, m: 1 }])]);
+  assert.equal(s.x01.s180, 1); assert.equal(s.x01.s140, 1); assert.equal(s.x01.s100, 0);
+  assert.equal(s.matches, 1); assert.equal(s.wins, 0); assert.equal(s.decided, 0);
+  assert.equal(s.hits['20'].t, 5); assert.equal(s.hits['20'].s, 1);
+});
+
+test('Cricket: Treffer pro Runde zählen nur nützliche Treffer', () => {
+  const s = playerStats('a', [mk('cricket', {}, [{ n: 20, m: 3 }, { n: 5, m: 3 }, { n: 19, m: 2 }])]);
+  assert.equal(s.cricket.mpr, 5);
+});
+
+test('Spieler ohne Spiele hat leere Werte statt NaN', () => {
+  const s = playerStats('z', []);
+  assert.equal(s.x01.average, null); assert.equal(s.cricket.mpr, null); assert.equal(s.winRate, null);
+});

@@ -1,0 +1,18 @@
+name: basic-darts
+services:
+  darts:
+    build: .
+    image: basic-darts
+    container_name: basic-darts
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+      - "${HTTPS_PORT:-8443}:8443"
+    environment:
+      HTTP_PORT: ${HTTP_PORT:-8080}
+      HTTPS_PORT: ${HTTPS_PORT:-8443}
+      HOST_ADDRESS: ${HOST_ADDRESS:-}
+    volumes:
+      - darts-data:/data
+volumes:
+  darts-data:
