@@ -25,7 +25,18 @@ function loadPublic(dir = PUBLIC, prefix = '') {
   return files;
 }
 
-export function createApp({ store, ports, tls = null, publicHost = '' }) {
+/** Adresse hinter einem Reverse Proxy, zum Beispiel https://darts.example.de. Leer = nur Heimnetz. */
+export function cleanPublicUrl(raw = '') {
+  const text = raw.trim();
+  if (!text) return '';
+  const wrong = () => { throw new Error(`PUBLIC_URL ist ungültig: ${text}. Erwartet wird zum Beispiel https://darts.example.de ohne Unterordner.`); };
+  let url;
+  try { url = new URL(text.includes('://') ? text : `https://${text}`); } catch { wrong(); }
+  if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== '/' || url.search || url.hash || url.username) wrong();
+  return url.origin;
+}
+
+export function createApp({ store, ports, tls = null, publicHost = '', publicUrl = '' }) {
   const { base, matches } = store;
   const files = loadPublic();
   const pages = { '/': '/index.html', '/anzeige': '/anzeige.html', '/kamera': '/kamera.html' };
@@ -45,7 +56,7 @@ export function createApp({ store, ports, tls = null, publicHost = '' }) {
     color: base.color,
     players: base.players.filter((p) => !p.archived).map(({ id, name }) => ({ id, name })),
     match: view(active()),
-    info: { host: publicHost || tls?.lanHost || null, http: ports.http, https: ports.https },
+    info: { url: publicUrl || null, host: publicHost || tls?.lanHost || null, http: ports.http, https: ports.https },
   });
   const publish = () => { rev += 1; const data = `data: ${JSON.stringify(snapshot())}\n\n`; for (const c of clients) c.write(data); };
   const beat = setInterval(() => { for (const c of clients) c.write('event: da\ndata: 1\n\n'); }, 5000);
@@ -128,7 +139,7 @@ export function createApp({ store, ports, tls = null, publicHost = '' }) {
   };
   const sameOrigin = (req) => {
     const { origin, host } = req.headers;
-    if (origin && origin !== `http://${host}` && origin !== `https://${host}`) fail(403, 'Fremde Herkunft');
+    if (origin && origin !== publicUrl && origin !== `http://${host}` && origin !== `https://${host}`) fail(403, 'Fremde Herkunft');
   };
 
   async function handle(req, res) {
@@ -150,8 +161,8 @@ export function createApp({ store, ports, tls = null, publicHost = '' }) {
       if (path === '/api/qr.svg') {
         const local = /^(localhost|127\.)/.test(host);
         const target = publicHost || (local ? tls?.lanHost : host);
-        if (!target) fail(404, 'Heimnetz-Adresse noch unbekannt');
-        const svg = await QRCode.toString(`http://${target}:${ports.http}/`, { type: 'svg', margin: 2 });
+        if (!publicUrl && !target) fail(404, 'Heimnetz-Adresse noch unbekannt');
+        const svg = await QRCode.toString(publicUrl ? `${publicUrl}/` : `http://${target}:${ports.http}/`, { type: 'svg', margin: 2 });
         res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' });
         return res.end(svg);
       }

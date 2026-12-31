@@ -32,7 +32,7 @@ async function idle(state) {
   let ranked = [];
   try { ranked = (await (await fetch('/api/stats')).json()).players.filter((p) => p.stats.x01.average !== null).sort((a, b) => b.stats.x01.average - a.stats.x01.average).slice(0, 6); } catch { /* Rangliste ist entbehrlich */ }
   if (before?.match) return;
-  const known = !/^(localhost|127\.)/.test(location.hostname) || state.info.host;
+  const known = !/^(localhost|127\.)/.test(location.hostname) || state.info.host || state.info.url;
   root.replaceChildren(el('div', { class: 'idle' },
     el('section', {}, el('h1', {}, 'Bereit für das nächste Spiel'),
       known ? [el('p', {}, 'Scanne den Code mit dem iPhone und starte dort ein Spiel.'), el('img', { src: '/api/qr.svg', alt: 'QR-Code zur Eingabe', class: 'qr' })]

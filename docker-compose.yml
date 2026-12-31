@@ -12,6 +12,7 @@ services:
       HTTP_PORT: ${HTTP_PORT:-8080}
       HTTPS_PORT: ${HTTPS_PORT:-8443}
       HOST_ADDRESS: ${HOST_ADDRESS:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
     volumes:
       - darts-data:/data
 volumes:

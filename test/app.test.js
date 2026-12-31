@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { X509Certificate } from 'node:crypto';
 import http from 'node:http';
-import { createApp } from '../src/app.js';
+import { createApp, cleanPublicUrl } from '../src/app.js';
 import { openStore } from '../src/store.js';
 import { isLanHost, createTls } from '../src/tls.js';
 
-async function boot(t, dir = mkdtempSync(join(tmpdir(), 'darts-'))) {
-  const app = createApp({ store: openStore(dir), ports: { http: 8080, https: 8443 } });
+async function boot(t, dir = mkdtempSync(join(tmpdir(), 'darts-')), options = {}) {
+  const app = createApp({ store: openStore(dir), ports: { http: 8080, https: 8443 }, ...options });
   const server = http.createServer(app.handle);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -118,4 +118,21 @@ test('Nur Heimnetz-Adressen kommen ins Zertifikat', async (t) => {
   assert.ok(ca.ca && !cert.ca);
   assert.ok(cert.checkIssued(ca));
   assert.equal((await createTls(dir)).ca, tls.ca, 'CA bleibt nach Neustart gleich');
+});
+
+test('Hinter einem Proxy zählt die eigene Domain, auch wenn der Host-Header fehlt', async (t) => {
+  const { base, call } = await boot(t, undefined, { publicUrl: 'https://darts.example.de' });
+  const post = (origin) => fetch(base + '/api/players', { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ name: 'Anna' }) });
+  assert.equal((await post('https://fremd.example.de')).status, 403);
+  assert.equal((await post('https://darts.example.de')).status, 200);
+  assert.equal((await call('GET', '/api/state')).body.info.url, 'https://darts.example.de');
+  assert.equal((await fetch(base + '/api/qr.svg')).status, 200);
+});
+
+test('Öffentliche Adresse wird vereinheitlicht und geprüft', () => {
+  assert.equal(cleanPublicUrl(' https://darts.example.de/ '), 'https://darts.example.de');
+  assert.equal(cleanPublicUrl('darts.example.de'), 'https://darts.example.de');
+  assert.equal(cleanPublicUrl(''), '');
+  assert.throws(() => cleanPublicUrl('https://darts.example.de/unterordner'), /PUBLIC_URL/);
+  assert.throws(() => cleanPublicUrl('ftp://x'), /PUBLIC_URL/);
 });

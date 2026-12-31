@@ -28,7 +28,7 @@ const remember = () => { localStorage.setup = JSON.stringify(setup); };
 function newGame(state) {
   if (!state.players.length) return [el('h1', {}, 'Wer spielt mit?'), el('p', {}, 'Lege zuerst mindestens einen Spieler an.'), playerForm()];
   const known = new Set(state.players.map((p) => p.id));
-  setup.players = (setup.players ?? state.players.slice(0, 2).map((p) => p.id)).filter((id) => known.has(id));
+  setup.players = [...new Set(setup.players ?? state.players.slice(0, 2).map((p) => p.id))].filter((id) => known.has(id));
   const x01 = setup.type === 'x01';
   return [
     el('h1', {}, 'Neues Spiel'),
@@ -59,7 +59,7 @@ function playerForm() {
   return el('form', { class: 'add', onsubmit: async (e) => {
     e.preventDefault();
     const res = await act('POST', '/api/players', { name: input.value });
-    if (res) { setup.players?.length < 8 && setup.players.push(res.id); remember(); draw(); if (tab === 'spieler') view.querySelector('.add input')?.focus(); }
+    if (res) { if (setup.players && setup.players.length < 8 && !setup.players.includes(res.id)) setup.players.push(res.id); remember(); draw(); if (tab === 'spieler') view.querySelector('.add input')?.focus(); }
   } }, input, el('button', { class: 'second' }, 'Hinzufügen'));
 }
 function spieler(state) {
@@ -125,7 +125,8 @@ function geraet() {
     el('button', { type: 'button', class: 'second', onclick: role('eingabe') }, 'Zum Eingeben')];
 }
 function mehr(state) {
-  const { host, https } = state.info, camera = `https://${/^(localhost|127\.)/.test(location.hostname) ? 'localhost' : location.hostname || host}:${https}/kamera`;
+  const { host, https, url } = state.info, trusted = Boolean(url?.startsWith('https:'));
+  const camera = trusted ? `${url}/kamera` : `https://${/^(localhost|127\.)/.test(location.hostname) ? 'localhost' : location.hostname || host}:${https}/kamera`;
   return [
     el('h1', {}, 'Farbe'),
     el('div', { class: 'swatches' }, Object.entries(COLORS).map(([id, label]) => el('button', { type: 'button', 'data-color': id, 'aria-pressed': String(state.color === id),
@@ -135,10 +136,10 @@ function mehr(state) {
     el('a', { class: 'second', href: '/anzeige' }, 'Punkteanzeige öffnen'),
     el('h2', {}, 'Kamera am Board'),
     el('p', {}, 'Das iPhone steht fest auf einem Stativ und trägt Treffer selbst ein. Diese Funktion ist experimentell.'),
-    el('p', {}, 'Safari warnt beim ersten Öffnen vor dem Zertifikat. Tippe auf „Details einblenden“ und dann auf „diese Website öffnen“.'),
+    !trusted && el('p', {}, 'Safari warnt beim ersten Öffnen vor dem Zertifikat. Tippe auf „Details einblenden“ und dann auf „diese Website öffnen“.'),
     el('a', { class: 'second', href: camera }, 'Kamera öffnen'),
-    el('p', {}, el('a', { href: '/zertifikat' }, 'Zertifikat laden'), ', um die Warnung dauerhaft loszuwerden. Die Schritte stehen in der README.'),
-  ];
+    !trusted && el('p', {}, el('a', { href: '/zertifikat' }, 'Zertifikat laden'), ', um die Warnung dauerhaft loszuwerden. Die Schritte stehen in der README.'),
+  ].filter(Boolean);
 }
 
 let wasPlaying = null;

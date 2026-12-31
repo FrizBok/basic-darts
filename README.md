@@ -57,6 +57,26 @@ Safari gibt die Kamera nur über HTTPS frei. Der Container stellt sich dafür se
 
 Ohne Warnung geht es so: `http://<IP>:8080/zertifikat` auf dem iPhone öffnen, das Profil unter Einstellungen, Allgemein, VPN & Geräteverwaltung installieren und danach unter Allgemein, Info, Zertifikatsvertrauenseinstellungen einschalten. Der private Schlüssel dazu liegt nur im Datenspeicher deines Containers. Wer ihn hat, könnte sich gegenüber deinem iPhone als beliebige Website ausgeben, also gib den Datenspeicher nicht weiter.
 
+## Eigene Domain über nginx
+
+Beispiel für `basic-darts.fl-tecmedia.de`. Der Proxy spricht den Container über HTTP auf Port 8080 an, Port 8443 wird dafür nicht gebraucht.
+
+1. Im Ordner `basic-darts` eine Datei `.env` mit dieser Zeile anlegen und den Container mit `docker compose up -d --build` neu starten. QR-Code und Kamera-Link zeigen dann auf die Domain.
+
+   ```
+   PUBLIC_URL=https://basic-darts.fl-tecmedia.de
+   ```
+
+2. Den Proxy einrichten.
+
+   **Nginx Proxy Manager:** neuer Proxy Host mit der Domain, Schema `http`, IP des Docker-Rechners, Port `8080`. „Cache Assets“ bleibt aus. Unter SSL ein Let's-Encrypt-Zertifikat anfordern und „Force SSL“ einschalten. Unter „Access List“ eine Liste mit Benutzer und Passwort wählen.
+
+   **nginx ohne Oberfläche:** Vorlage [docs/nginx.conf](docs/nginx.conf).
+
+3. Passwortschutz einrichten. Das Tool hat keine eigene Anmeldung: Ohne Schutz im Proxy kann **jeder, der die Domain kennt,** mitschreiben, Spieler entfernen und Spiele löschen.
+
+Mit dem gültigen Zertifikat der Domain entfällt die Safari-Warnung bei der Kamera, und das iPad bleibt von selbst wach.
+
 ## Einstellungen
 
 Ports oder eine feste Adresse änderst du in `.env` (Vorlage: `.env.example`).
@@ -70,7 +90,7 @@ docker cp basic-darts:/data ./darts-sicherung
 git pull && docker compose up -d --build
 ```
 
-Es gibt keine Anmeldung: Jeder im WLAN kann mitschreiben. Gib die Ports deshalb nicht im Router nach außen frei.
+Es gibt keine Anmeldung: Jeder im WLAN kann mitschreiben. Gib die Ports 8080 und 8443 deshalb nicht im Router nach außen frei, sondern nutze für den Zugriff von außen einen Proxy mit Passwort.
 
 ## Entwickeln
 
