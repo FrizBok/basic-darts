@@ -36,10 +36,11 @@ export function cleanPublicUrl(raw = '') {
   return url.origin;
 }
 
-export function createApp({ store, ports, tls = null, publicHost = '', publicUrl = '' }) {
+export function createApp({ store, ports, tls = null, publicHost = '', publicUrl = '', auth = null }) {
   const { base, matches } = store;
   const files = loadPublic();
-  const pages = { '/': '/index.html', '/anzeige': '/anzeige.html', '/kamera': '/kamera.html' };
+  const pages = { '/': '/index.html', '/anzeige': '/anzeige.html', '/kamera': '/kamera.html', '/anmelden': '/anmelden.html' };
+  const open = (path) => ['/anmelden', '/anmelden.js', '/style.css', '/icon.png', '/manifest.webmanifest'].includes(path) || path.startsWith('/fonts/');
   const clients = new Set();
   const nameOf = (id) => base.players.find((p) => p.id === id)?.name ?? 'Unbekannt';
   const active = () => matches.find((m) => !m.closed) ?? null;
@@ -56,7 +57,7 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
     color: base.color,
     players: base.players.filter((p) => !p.archived).map(({ id, name }) => ({ id, name })),
     match: view(active()),
-    info: { url: publicUrl || null, host: publicHost || tls?.lanHost || null, http: ports.http, https: ports.https },
+    info: { login: Boolean(auth), url: publicUrl || null, host: publicHost || tls?.lanHost || null, http: ports.http, https: ports.https },
   });
   const publish = () => { rev += 1; const data = `data: ${JSON.stringify(snapshot())}\n\n`; for (const c of clients) c.write(data); };
   const beat = setInterval(() => { for (const c of clients) c.write('event: da\ndata: 1\n\n'); }, 5000);
@@ -150,6 +151,29 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
       const host = (req.headers.host ?? '').replace(/:\d+$/, '');
       tls?.learn(host)?.catch((e) => console.error('Zertifikat:', e.message));
 
+      if (path === '/api/gesund') return json(200, { ok: true });
+      if (path === '/api/login' && req.method === 'POST') {
+        sameOrigin(req);
+        const body = await readBody(req);
+        const result = auth ? auth.login(body.password, body.stay === true, Boolean(req.socket.encrypted) || Boolean(req.headers.origin?.startsWith('https:'))) : { status: 200 };
+        if (result.cookie) res.setHeader('set-cookie', result.cookie);
+        return json(result.status, result.error ? { error: result.error } : { ok: true });
+      }
+      if (auth && !open(path)) {
+        const session = auth.session(req);
+        if (!session) {
+          if (!Object.hasOwn(pages, path)) fail(401, 'Bitte melde dich an');
+          res.writeHead(302, { location: `/anmelden?ziel=${encodeURIComponent(path)}`, 'cache-control': 'no-store' });
+          return res.end();
+        }
+        const renewed = Object.hasOwn(pages, path) && auth.renew(session);
+        if (renewed) res.setHeader('set-cookie', renewed);
+        if (path === '/api/logout' && req.method === 'POST') {
+          sameOrigin(req);
+          res.setHeader('set-cookie', auth.clear());
+          return json(200, { ok: true });
+        }
+      }
       if (path === '/api/events') {
         req.socket.setNoDelay(true);
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });

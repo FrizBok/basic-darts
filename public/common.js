@@ -19,12 +19,15 @@ export function gameName({ type, config }) {
     : `Cricket${config.mode === 'cutthroat' ? ' Cut-throat' : ''}${legs}`;
 }
 
+/** Anmeldung abgelaufen: zur Anmeldeseite und danach hierher zurück. */
+const toLogin = () => { location.href = `/anmelden?ziel=${encodeURIComponent(location.pathname)}`; };
+
 let state = null;
 const listeners = new Set();
 function accept(next) {
   if (state && next.rev < state.rev) return;
   state = next;
-  document.documentElement.dataset.color = next.color;
+  document.documentElement.dataset.color = localStorage.color = next.color;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--ground').trim());
   for (const fn of listeners) fn(next);
 }
@@ -41,7 +44,11 @@ export function live(fn) {
     source = new EventSource('/api/events');
     source.onmessage = (e) => { lastSign = Date.now(); offline(false); accept(JSON.parse(e.data)); };
     source.addEventListener('da', () => { lastSign = Date.now(); offline(false); });
-    source.onerror = () => offline(true);
+    source.onerror = () => {
+      offline(true);
+      // Die Live-Verbindung nennt keinen Grund, deshalb kurz nachfragen.
+      fetch('/api/state', { cache: 'no-store' }).then((r) => { if (r.status === 401) toLogin(); }).catch(() => {});
+    };
   };
   connect();
   setInterval(() => { if (Date.now() - lastSign > 12000) { offline(true); connect(); } }, 3000);
@@ -56,6 +63,7 @@ export function send(method, path, body = {}) {
     const res = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       .catch(() => { throw new Error('Der Server ist nicht erreichbar'); });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401) toLogin();
     if (!res.ok) throw new Error(data.error ?? 'Das hat nicht geklappt');
     accept(data.state);
     return data;

@@ -139,6 +139,11 @@ function mehr(state) {
     !trusted && el('p', {}, 'Safari warnt beim ersten Öffnen vor dem Zertifikat. Tippe auf „Details einblenden“ und dann auf „diese Website öffnen“.'),
     el('a', { class: 'second', href: camera }, 'Kamera öffnen'),
     !trusted && el('p', {}, el('a', { href: '/zertifikat' }, 'Zertifikat laden'), ', um die Warnung dauerhaft loszuwerden. Die Schritte stehen in der README.'),
+    state.info.login && el('h2', {}, 'Anmeldung'),
+    state.info.login && confirmButton('Auf diesem Gerät abmelden', 'Wirklich abmelden?', async () => {
+      const res = await fetch('/api/logout', { method: 'POST' }).catch(() => null);
+      if (res) location.href = '/anmelden'; else toast('Der Server ist nicht erreichbar');
+    }, 'second'),
   ].filter(Boolean);
 }
 

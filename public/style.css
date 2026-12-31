@@ -191,3 +191,11 @@ video { width: 100%; }
 .player h2 { font-size: min(13cqw, 12cqh, 5rem); }
 .boards { grid-auto-rows: minmax(0, 1fr); }
 @container (max-height: 420px) { .rest { font-size: min(68cqw, 44cqh); } .player h2 { font-size: min(13cqw, 13cqh); line-height: 1; } }
+
+/* Anmeldung */
+.control .login { min-height: 100dvh; max-width: 420px; align-content: center; padding-bottom: 20px; }
+.login h1 { font-size: 3.6rem; }
+.login form { display: grid; gap: 14px; }
+.login label { font-weight: 600; }
+.stay { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.stay input { width: 26px; height: 26px; min-height: 0; padding: 0; accent-color: var(--ink); }

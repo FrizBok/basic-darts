@@ -1,6 +1,6 @@
 # Basic Darts
 
-Darts-Zähler für zu Hause: Du tippst auf dem iPhone, der Punktestand steht auf dem iPad. Läuft als ein Docker-Container im eigenen Netz, ohne Konto und ohne Internet.
+Darts-Zähler für zu Hause: Du tippst auf dem iPhone, der Punktestand steht auf dem iPad. Läuft als ein Docker-Container im eigenen Netz, ohne Benutzerkonten und ohne Internet.
 
 ![Anzeige auf dem iPad](docs/anzeige-x01.png)
 
@@ -61,21 +61,33 @@ Ohne Warnung geht es so: `http://<IP>:8080/zertifikat` auf dem iPhone öffnen, d
 
 Beispiel für `basic-darts.fl-tecmedia.de`. Der Proxy spricht den Container über HTTP auf Port 8080 an, Port 8443 wird dafür nicht gebraucht.
 
-1. Im Ordner `basic-darts` eine Datei `.env` mit dieser Zeile anlegen und den Container mit `docker compose up -d --build` neu starten. QR-Code und Kamera-Link zeigen dann auf die Domain.
+1. Im Ordner `basic-darts` eine Datei `.env` mit diesen Zeilen anlegen und den Container mit `docker compose up -d --build` neu starten. QR-Code und Kamera-Link zeigen dann auf die Domain.
 
    ```
    PUBLIC_URL=https://basic-darts.fl-tecmedia.de
+   DARTS_PASSWORD='euer-gemeinsames-passwort'
    ```
 
 2. Den Proxy einrichten.
 
-   **Nginx Proxy Manager:** neuer Proxy Host mit der Domain, Schema `http`, IP des Docker-Rechners, Port `8080`. „Cache Assets“ bleibt aus. Unter SSL ein Let's-Encrypt-Zertifikat anfordern und „Force SSL“ einschalten. Unter „Access List“ eine Liste mit Benutzer und Passwort wählen.
+   **Nginx Proxy Manager:** neuer Proxy Host mit der Domain, Schema `http`, IP des Docker-Rechners, Port `8080`. „Cache Assets“ bleibt aus. Unter SSL ein Let's-Encrypt-Zertifikat anfordern und „Force SSL“ einschalten. Eine „Access List“ ist nicht nötig.
 
    **nginx ohne Oberfläche:** Vorlage [docs/nginx.conf](docs/nginx.conf).
 
-3. Passwortschutz einrichten. Das Tool hat keine eigene Anmeldung: Ohne Schutz im Proxy kann **jeder, der die Domain kennt,** mitschreiben, Spieler entfernen und Spiele löschen.
+Setz bei einer öffentlich erreichbaren Domain immer ein Passwort. Ohne kann **jeder, der die Adresse kennt,** mitschreiben und Spiele löschen.
 
 Mit dem gültigen Zertifikat der Domain entfällt die Safari-Warnung bei der Kamera, und das iPad bleibt von selbst wach.
+
+## Passwort
+
+Mit `DARTS_PASSWORD` in der `.env` fragt das Tool nach einem gemeinsamen Passwort, ohne Benutzernamen und Konten. Nimm mindestens 6 Zeichen, bei einer öffentlichen Domain besser 12 oder mehr, und lass die einfachen Anführungszeichen stehen.
+
+- „Angemeldet bleiben“ gilt ein Jahr und verlängert sich bei jedem Öffnen. Ohne den Haken endet die Anmeldung mit dem Browser, spätestens nach zwölf Stunden.
+- Eine App auf dem Home-Bildschirm fragt einmal selbst nach dem Passwort, auch wenn Safari schon angemeldet ist.
+- Ein neues Passwort meldet alle Geräte ab. So sperrst du jemanden aus.
+- Nach 20 Fehlversuchen ist die Anmeldung zehn Minuten gesperrt. Wer schon angemeldet ist, spielt weiter.
+
+Bleibt `DARTS_PASSWORD` leer, gibt es keine Anmeldung.
 
 ## Einstellungen
 
@@ -90,7 +102,7 @@ docker cp basic-darts:/data ./darts-sicherung
 git pull && docker compose up -d --build
 ```
 
-Es gibt keine Anmeldung: Jeder im WLAN kann mitschreiben. Gib die Ports 8080 und 8443 deshalb nicht im Router nach außen frei, sondern nutze für den Zugriff von außen einen Proxy mit Passwort.
+Gib die Ports 8080 und 8443 nicht im Router nach außen frei, sondern nutze für den Zugriff von außen einen Proxy mit HTTPS und setz ein Passwort.
 
 ## Entwickeln
 
