@@ -235,6 +235,13 @@ video { width: 100%; }
 .player .slots li { font-size: min(8cqw, 5.4cqh, 2.4rem); }
 .player .facts { margin: 0; min-height: min(11.6cqw, 7.9cqh, 3.5rem); display: grid; place-items: center; }
 
+.checkout.dim p { opacity: .75; }
+.checkout.dim li { background: color-mix(in srgb, currentColor 20%, transparent); color: inherit; }
+.line-up .checkout { margin-top: .5vh; }
+.line-up .checkout p { display: none; }
+.line-up .checkout ol { justify-content: flex-start; gap: 6px; }
+.line-up .checkout li { display: grid; padding: .5vh .4em; border: 0; font-size: min(3vh, 1.5rem); opacity: 1; }
+
 /* Mehrere Boards */
 .title { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
 .title .plain { font-weight: 700; font-size: 1.1rem; }

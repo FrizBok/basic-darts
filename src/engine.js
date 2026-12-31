@@ -120,7 +120,8 @@ function deriveTraining({ type, config, players: ids, darts }) {
   players.forEach((p, i) => {
     const on = i === current && !finished;
     p.remaining = on ? visit.before - visit.score : config.targets[round()];
-    p.checkout = on ? checkout(p.remaining, 3 - visit.darts.length, 'double') ?? null : null;
+    p.checkout = on ? inVisit(visit, p.remaining, 'double') : null;
+    p.later = on && !p.checkout ? checkout(p.remaining, 3, 'double') ?? null : null;
   });
   return { type, config, players, log, leg: round() + 1, finished, places, canGoOn: false, winner, current,
     visit: finished ? [] : visit.darts, visitScore: finished ? 0 : visit.score };
@@ -225,8 +226,10 @@ export function derive(match) {
   players.forEach((p, i) => {
     p.average = p.darts ? (p.scored / p.darts) * 3 : null;
     // Wer wartet, sieht schon den Weg für seine nächste volle Aufnahme.
-    p.checkout = x01 && !finished && !done(i) && p.open
-      ? checkout(p.remaining, i === current ? 3 - visit.darts.length : 3, config.out) ?? null : null;
+    const on = x01 && !finished && !done(i) && p.open;
+    p.checkout = !on ? null : i === current ? inVisit(visit, p.remaining, config.out) : checkout(p.remaining, 3, config.out) ?? null;
+    // Reichen die Darts dieser Aufnahme nicht mehr, bleibt der Weg für die nächste sichtbar.
+    p.later = on && !p.checkout ? checkout(p.remaining, 3, config.out) ?? null : null;
   });
   return {
     type, config, players, log, leg, finished, places, canGoOn: canGoOn(), winner: places[0] ?? null,
@@ -247,8 +250,32 @@ const FINISH = {
   single: [...down.map((n) => ({ n, m: 1 })), { n: 25, m: 1 }, ...DOUBLES, { n: 25, m: 2 }, ...down.map((n) => ({ n, m: 3 }))],
 };
 
+// Gängige Wege für Double out, wie sie die meisten veröffentlichten Tabellen nennen. Bis 40 und mit wenigen Darts wird gerechnet.
+const USUAL = Object.fromEntries(`170 T20 T20 Bull,167 T20 T19 Bull,164 T20 T18 Bull,161 T20 T17 Bull,160 T20 T20 D20,158 T20 T20 D19,157 T20 T19 D20,156 T20 T20 D18,
+155 T20 T19 D19,154 T20 T18 D20,153 T20 T19 D18,152 T20 T20 D16,151 T20 T17 D20,150 T20 T18 D18,149 T20 T19 D16,148 T20 T20 D14,147 T20 T17 D18,146 T20 T18 D16,
+145 T20 T19 D14,144 T20 T20 D12,143 T20 T17 D16,142 T20 T14 D20,141 T20 T19 D12,140 T20 T20 D10,139 T20 T13 D20,138 T20 T18 D12,137 T20 T19 D10,136 T20 T20 D8,
+135 T20 T17 D12,134 T20 T16 D13,133 T20 T19 D8,132 T20 T16 D12,131 T20 T13 D16,130 T20 T20 D5,129 T19 T16 D12,128 T18 T14 D16,127 T20 T17 D8,126 T19 T19 D6,
+125 T18 T19 D7,124 T20 T14 D11,123 T19 T16 D9,122 T18 T18 D7,121 T20 T11 D14,120 T20 20 D20,119 T19 T12 D13,118 T20 18 D20,117 T20 17 D20,116 T19 19 D20,
+115 T20 15 D20,114 T20 14 D20,113 T19 16 D20,112 T20 T12 D8,111 T20 11 D20,110 T20 T10 D10,109 T20 9 D20,108 T20 16 D16,107 T19 T10 D10,106 T20 T10 D8,
+105 T20 13 D16,104 T19 15 D16,103 T19 10 D18,102 T20 10 D16,101 T20 9 D16,100 T20 D20,99 T19 10 D16,98 T20 D19,97 T19 D20,96 T20 D18,95 T19 D19,94 T18 D20,
+93 T19 D18,92 T20 D16,91 T17 D20,90 T20 D15,89 T19 D16,88 T20 D14,87 T17 D18,86 T18 D16,85 T15 D20,84 T20 D12,83 T17 D16,82 Bull D16,81 T19 D12,80 T20 D10,
+79 T19 D11,78 T18 D12,77 T19 D10,76 T20 D8,75 T17 D12,74 T14 D16,73 T19 D8,72 T16 D12,71 T13 D16,70 T18 D8,69 T19 D6,68 T20 D4,67 T17 D8,66 T10 D18,65 T11 D16,
+64 T16 D8,63 T13 D12,62 T10 D16,61 T15 D8,60 20 D20,59 19 D20,58 18 D20,57 17 D20,56 T16 D4,55 15 D20,54 14 D20,53 13 D20,52 12 D20,51 11 D20,50 10 D20,49 9 D20,
+48 16 D16,47 7 D20,46 6 D20,45 13 D16,44 12 D16,43 3 D20,42 10 D16,41 9 D16`.split(',').map((line) => {
+  const [rest, ...way] = line.trim().split(' ');
+  return [rest, way.map((d) => (d === 'Bull' ? { n: 25, m: 2 } : { n: Number(d.replace(/\D/, '')), m: { D: 2, T: 3 }[d[0]] ?? 1 }))];
+}));
+
+/** Weg für den Werfer. Hat er bisher den Vorschlag getroffen, geht es genau so weiter. */
+function inVisit(visit, rest, out) {
+  const thrown = visit.darts, plan = checkout(visit.before, 3, out);
+  if (plan && plan.length > thrown.length && thrown.every((d, i) => d.n === plan[i].n && d.m === plan[i].m)) return plan.slice(thrown.length);
+  return checkout(rest, 3 - thrown.length, out) ?? null;
+}
+
 export function checkout(rest, darts, out) {
   if (rest < 1 || rest > 180 || darts < 1) return undefined;
+  if (out === 'double' && USUAL[rest]?.length <= darts) return USUAL[rest].map((d) => ({ ...d }));
   for (let count = 1; count <= darts; count++) {
     const found = route(rest, count, out);
     if (found) return [...found];

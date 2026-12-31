@@ -16,8 +16,8 @@ test('Ansage erst am Ende der Aufnahme, nur wenn eingeschaltet', () => {
 });
 test('Überworfen, Rest des Nächsten, Leg und Sieg', () => {
   assert.deepEqual(said(x01({ start: 101 }), [T20, T20], 'punkte'), ['Überworfen!']);
-  assert.deepEqual(said(x01({ start: 101 }), [X, X, X], 'rest'), ['Null! Ben braucht hundert eins.']);
-  assert.deepEqual(said(x01({ start: 501 }), [X, X, X], 'rest'), ['Null!'], 'ohne möglichen Checkout kein Rest');
+  assert.deepEqual(said(x01({ start: 101 }), [X, X, X], 'rest'), ['Miss! Ben braucht hundert eins.']);
+  assert.deepEqual(said(x01({ start: 501 }), [X, X, X], 'rest'), ['Miss!'], 'ohne möglichen Checkout kein Rest');
   assert.deepEqual(said(x01({ start: 101, legs: 2 }), WIN, 'punkte'), ['Leg für Anna!']);
   assert.deepEqual(said(x01({ start: 101 }), WIN, 'rest'), ['Anna gewinnt!']);
 });
@@ -37,7 +37,7 @@ test('Cricket und Training', () => {
 });
 test('Englische Ansagen', () => {
   assert.deepEqual(said(x01({}), [T20, T20, [20, 1]], 'punkte', 'en'), ['One hundred and forty!']);
-  assert.deepEqual(said(x01({ start: 101 }), [X, X, X], 'rest', 'en'), ['No score. Ben requires one hundred and one.']);
+  assert.deepEqual(said(x01({ start: 101 }), [X, X, X], 'rest', 'en'), ['Miss! Ben requires one hundred and one.']);
 });
 test('Alles, was angesagt wird, liegt vorher bereit: feste Texte oder angekündigte Sätze', () => {
   for (const lang of ['de', 'en']) for (const type of ['x01', 'checkout', 'solo']) {

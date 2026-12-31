@@ -113,8 +113,12 @@ test('Jeder Spieler sieht seinen Checkout: am Zug mit den restlichen Darts, sons
   s = play(m, S(1));
   assert.equal(s.players[0].remaining, 120);
   assert.equal(s.players[0].checkout, null, '120 geht nicht mit zwei Darts');
+  assert.equal(way({ checkout: s.players[0].later }), 'T20 S20 D20', 'der Weg für später bleibt sichtbar');
   s = play(m, T(20));
   assert.equal(way(s.players[0]), null, '60 geht nicht mit einem Dart');
+  assert.equal(way({ checkout: s.players[0].later }), 'S20 D20');
+  assert.equal(s.players[1].later, null, 'wer wartet, hat seinen Weg schon');
+  assert.equal(play(x01({ start: 501 })).players[0].later, null, 'ohne Weg auch später keiner');
   assert.equal(play(x01({ start: 101, in: 'double' })).players[0].checkout, null, 'erst eröffnen');
   assert.equal(play(cricket()).players[0].checkout, null);
 });
@@ -272,4 +276,26 @@ test('Training zu mehreren: gleiche Vorgabe je Runde, meiste Treffer gewinnen, s
   const tie = training([40, 40, 40, 40, 40], ['a', 'b']);
   while (!derive(tie).finished) next(tie);
   assert.equal(derive(tie).winner, null);
+});
+
+const route = (rest, darts, out = 'double') => checkout(rest, darts, out)?.map((d) => (d.n === 25 ? (d.m === 2 ? 'Bull' : '25') : ['', 'D', 'T'][d.m - 1] + d.n)).join(' ');
+test('Double out folgt den gängigen Profi-Wegen', () => {
+  for (const [rest, want] of Object.entries({ 167: 'T20 T19 Bull', 150: 'T20 T18 D18', 140: 'T20 T20 D10', 130: 'T20 T20 D5', 121: 'T20 T11 D14', 110: 'T20 T10 D10',
+    101: 'T20 9 D16', 99: 'T19 10 D16', 90: 'T20 D15', 82: 'Bull D16', 80: 'T20 D10', 70: 'T18 D8', 61: 'T15 D8', 50: '10 D20', 48: '16 D16', 40: 'D20', 32: 'D16' })) assert.equal(route(Number(rest), 3), want, rest);
+});
+test('Mit zwei Darts oder einem bleibt jeder mögliche Checkout erhalten', () => {
+  assert.equal(route(110, 2), 'T20 Bull'); assert.equal(route(101, 2), 'T17 Bull'); assert.equal(route(90, 2), 'T20 D15');
+  assert.equal(route(50, 2), '10 D20'); assert.equal(route(50, 1), 'Bull'); assert.equal(route(99, 2), undefined);
+  for (let rest = 2; rest <= 110; rest++) for (const darts of [1, 2]) {
+    const way = checkout(rest, darts, 'double');
+    if (!way) continue;
+    assert.ok(way.length <= darts && way.at(-1).m === 2); assert.equal(way.reduce((sum, d) => sum + d.n * d.m, 0), rest);
+  }
+});
+test('Wer den Vorschlag trifft, behält den angezeigten Weg', () => {
+  const m = x01({ start: 121 - 20 }), t = createMatch({ type: 'checkout', players: ['a'], config: { level: 'schwer', rounds: 5 } });
+  t.config.targets = [121, 121, 121, 121, 121];
+  const now = (s) => s.players[0].checkout.map((d) => 'SDT'[d.m - 1] + d.n).join(' ');
+  assert.equal(now(play(m, T(20))), 'S9 D16');
+  assert.equal(now(play(t, T(20))), 'T11 D14');
 });

@@ -12,7 +12,7 @@ export const EN = {
   Name: 'Name', Hinzufügen: 'Add', 'Name von {name}': 'Name of {name}', Entfernen: 'Remove', 'Wirklich?': 'Sure?', 'Noch niemand angelegt.': 'No players yet.',
   // Punkteingabe
   Menü: 'Menu', 'Korrektur abbrechen': 'Cancel correction', 'Letzten Dart korrigieren': 'Correct last dart', 'Spiel beenden': 'End game', 'Wirklich beenden?': 'Really end it?',
-  'Darts dieser Aufnahme': 'Darts this visit', 'Runde {n} von {total}': 'Round {n} of {total}', Geschafft: 'Checked out', '{n} Legs': '{n} legs', 'Kein Treffer': 'No hit',
+  'Darts dieser Aufnahme': 'Darts this visit', 'Runde {n} von {total}': 'Round {n} of {total}', Geschafft: 'Checked out', '{n} Legs': '{n} legs',
   'Tippe den richtigen Wert für den letzten Dart.': 'Tap the correct value for the last dart.', Zurück: 'Undo', Weiter: 'Next',
   '{name} gewinnt': '{name} wins', '{name} ist fertig': '{name} is done', '{name} ist noch nicht fertig.': '{name} has not finished yet.', '{names} sind noch nicht fertig.': '{names} have not finished yet.', ' und ': ' and ',
   'Zu Ende spielen': 'Play to the end', 'Um Platz {n} weiterspielen': 'Play on for place {n}', Aufhören: 'Stop here', 'Revanche starten': 'Start rematch', 'Neues Spiel wählen': 'Choose a new game',

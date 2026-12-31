@@ -23,7 +23,7 @@ Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Browserl
 
 ## Was es kann
 
-- **X01:** 101, 301, 501, 701 mit Single, Double oder Master out, Single oder Double in, Legs, Checkout als einzelne Kacheln unter der Punktzahl
+- **X01:** 101, 301, 501, 701 mit Single, Double oder Master out, Single oder Double in, Legs, Checkout nach den gängigen Profi-Wegen als einzelne Kacheln unter der Punktzahl, grau, wenn man gerade nicht checken kann
 - **Cricket:** Standard und Cut-throat, mit Legs
 - **Checkout-Training:** Jede Runde ein vorgegebener Rest (leicht bis 60, mittel bis 100, schwer bis 170), drei Darts zum Ausmachen, allein oder zu mehreren
 - **Ansagen:** Das Tablet spricht Punkte und auf Wunsch den Rest, pro Board unter „Mehr“ einstellbar. Nach jedem Laden der Anzeige einmal „Ansagen einschalten“ antippen, vorher erlaubt der Browser keinen Ton

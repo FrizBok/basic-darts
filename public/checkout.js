@@ -2,6 +2,7 @@
 import { t } from './i18n.js';
 import { dartName, el } from './common.js';
 
-export const checkoutTiles = (way) => el('div', { class: 'checkout' }, way && [
+// Grau heißt: Der Weg stimmt, aber gerade kann damit niemand ausmachen.
+export const checkoutTiles = (way, dim = false) => el('div', { class: `checkout ${dim ? 'dim' : ''}` }, way && [
   el('p', {}, t('Checkout')),
   el('ol', {}, way.map((d) => el('li', {}, dartName(d))))]);

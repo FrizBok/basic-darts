@@ -9,23 +9,23 @@ let before = null, callTimer, choosing = false;
 const slots = (m) => el('ol', { class: 'slots' }, [0, 1, 2].map((i) =>
   el('li', { class: m.visit[i] ? 'thrown' : '' }, m.visit[i] ? dartName(m.visit[i]) : '')));
 const legs = (m, p) => m.config.legs > 1 && el('p', { class: 'legs', 'aria-label': t('{n} Legs', { n: p.legs }) }, Array.from({ length: m.config.legs }, (_, l) => el('i', { class: l < p.legs ? 'won' : '' })));
-const facts = (p) => el('p', { class: 'facts' }, `${t('Average {v}', { v: num(p.average) })}${p.lastVisit ? t(', zuletzt {v}', { v: p.lastVisit.bust ? t('überworfen') : p.lastVisit.score }) : ''}`);
+const facts = (p) => el('p', { class: 'facts' }, `${t('Average {v}', { v: num(p.average) })}${p.lastVisit ? t(', zuletzt {v}', { v: p.lastVisit.bust ? t('überworfen') : p.lastVisit.score || 'Miss' }) : ''}`);
 const panel = (m, p, on, place = null) => el('section', { class: `player ${on ? 'on' : ''}` },
   el('header', {}, el('h2', {}, p.name), legs(m, p)),
   el('p', { class: `rest ${place ? 'placed' : ''}` }, place ?? String(p.remaining)),
-  checkoutTiles(on ? p.checkout : null),
+  checkoutTiles(p.checkout ?? p.later, !on || !p.checkout),
   on && !m.finished ? slots(m) : facts(p));
 
 function x01(m) {
   if (m.players.length < 3) return el('div', { class: 'boards', style: `--n:${m.players.length}` }, m.players.map((p, i) => panel(m, p, i === m.current, placeOf(m, i))));
   // Ab drei Spielern: wer wirft groß, alle zusammen als ruhige Liste in fester Reihenfolge.
   return el('div', { class: 'boards crowd' }, panel(m, m.players[m.current], true),
-    el('ol', { class: 'line-up' }, m.players.map((p, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, p.name), legs(m, p), el('strong', { class: placeOf(m, i) ? 'placed' : '' }, placeOf(m, i) ?? String(p.remaining))))));
+    el('ol', { class: 'line-up' }, m.players.map((p, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, p.name, i !== m.current && p.checkout && checkoutTiles(p.checkout, true)), legs(m, p), el('strong', { class: placeOf(m, i) ? 'placed' : '' }, placeOf(m, i) ?? String(p.remaining))))));
 }
 function training(m) {
   const p = m.players[m.current];
   return el('div', { class: 'boards crowd' },
-    el('section', { class: 'player on' }, el('header', {}, el('h2', {}, p.name)), el('p', { class: 'rest' }, String(p.remaining)), checkoutTiles(p.checkout), slots(m)),
+    el('section', { class: 'player on' }, el('header', {}, el('h2', {}, p.name)), el('p', { class: 'rest' }, String(p.remaining)), checkoutTiles(p.checkout ?? p.later, !p.checkout), slots(m)),
     el('div', { class: 'line-up' }, el('p', { class: 'round' }, t('Runde {n} von {total}', { n: m.leg, total: m.config.rounds })),
       el('p', {}, t('Geschafft')),
       el('ol', {}, m.players.map((o, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, o.name), el('strong', {}, String(o.hits)))))));

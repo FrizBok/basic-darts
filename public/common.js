@@ -13,7 +13,7 @@ export function el(tag, props = {}, ...children) {
 }
 export const svg = (tag, props, ...children) => el(tag, { ...props, svg: true }, ...children);
 export const num = (v, digits = 1) => (v === null || v === undefined ? '–' : v.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }));
-export const dartName = (d) => !d ? '' : d.m === 0 ? '0' : d.n === 25 ? (d.m === 2 ? 'Bull' : '25') : `${['', 'D', 'T'][d.m - 1]}${d.n}`;
+export const dartName = (d) => !d ? '' : d.m === 0 ? 'Miss' : d.n === 25 ? (d.m === 2 ? 'Bull' : '25') : `${['', 'D', 'T'][d.m - 1]}${d.n}`;
 export const COLORS = { rot: t('Rot'), blau: t('Blau'), gruen: t('Grün'), lila: t('Lila'), orange: t('Orange'), gold: t('Gold') };
 export const LEVELS = { leicht: t('Leicht'), mittel: t('Mittel'), schwer: t('Schwer') };
 export function gameName({ type, config }) {

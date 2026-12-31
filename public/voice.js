@@ -7,13 +7,13 @@ export const VOICE_NAMES = { frau: 'Frau', mann: 'Mann' };
 const big = (n, lang) => { const w = words(n, lang); return w[0].toUpperCase() + w.slice(1); };
 const LINES = {
   de: {
-    score: (n) => `${big(n, 'de')}!`, bust: 'Überworfen!', none: 'Kein Treffer.', hit: 'Geschafft!', miss: 'Nicht geschafft.', ready: 'Die Ansagen sind an.',
+    score: (n) => (n ? `${big(n, 'de')}!` : 'Miss!'), bust: 'Überworfen!', none: 'Kein Treffer.', hit: 'Geschafft!', miss: 'Nicht geschafft.', ready: 'Die Ansagen sind an.',
     needs: (name, n) => `${name} braucht ${words(n, 'de')}.`, left: (n) => `Rest ${words(n, 'de')}.`, leg: (name) => `Leg für ${name}!`,
     wins: (name) => `${name} gewinnt!`, place: (name, n) => `${name}, Platz ${words(n, 'de')}.`,
     points: (n) => `${big(n, 'de')} Punkte.`, marks: (n) => (n === 1 ? 'Ein Treffer.' : `${big(n, 'de')} Treffer.`),
   },
   en: {
-    score: (n) => (n ? `${big(n, 'en')}!` : 'No score.'), bust: 'Bust!', none: 'No hit.', hit: 'Checked out!', miss: 'Missed.', ready: 'The caller is on.',
+    score: (n) => (n ? `${big(n, 'en')}!` : 'Miss!'), bust: 'Bust!', none: 'No hit.', hit: 'Checked out!', miss: 'Missed.', ready: 'The caller is on.',
     needs: (name, n) => `${name} requires ${words(n, 'en')}.`, left: (n) => `${big(n, 'en')} left.`, leg: (name) => `Leg to ${name}!`,
     wins: (name) => `${name} wins!`, place: (name, n) => `${name}, place ${words(n, 'en')}.`,
     points: (n) => `${big(n, 'en')} points.`, marks: (n) => (n === 1 ? 'One mark.' : `${big(n, 'en')} marks.`),

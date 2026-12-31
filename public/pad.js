@@ -34,19 +34,19 @@ export function pad(state, refresh, links = []) {
   const head = el('section', { class: `turn ${x01 ? '' : 'plain-turn'}` },
     el('div', { class: 'turn-top' }, el('h1', {}, p.name), el('ol', { class: 'slots', 'aria-label': t('Darts dieser Aufnahme') }, slots)),
     el('p', { class: 'turn-score' }, String(x01 ? p.remaining : p.points)),
-    x01 && checkoutTiles(p.checkout));
+    x01 && checkoutTiles(p.checkout ?? p.later, !p.checkout));
   const others = training ? el('ul', { class: 'others' }, el('li', {}, t('Runde {n} von {total}', { n: m.leg, total: m.config.rounds })),
     m.players.map((o) => el('li', {}, el('span', {}, m.players.length > 1 ? o.name : t('Geschafft')), el('strong', {}, String(o.hits))))) : m.players.length > 1 && el('ul', { class: 'others' }, m.players.map((o, i) => i !== m.current && el('li', {},
     el('span', {}, o.name), el('strong', {}, placeOf(m, i) ?? String(x01 ? o.remaining : o.points)), m.config.legs > 1 && el('small', {}, t('{n} Legs', { n: o.legs })))));
 
   const keys = x01
     ? el('div', { class: 'keys' }, Array.from({ length: 20 }, (_, i) => key(String(i + 1), () => hit(i + 1))),
-      toggle(2, 'Double'), toggle(3, 'Triple'), key('25', () => hit(25, 1)), key('Bull', () => hit(25, 2)), key('0', () => hit(0), '', { 'aria-label': t('Kein Treffer') }))
+      toggle(2, 'Double'), toggle(3, 'Triple'), key('25', () => hit(25, 1)), key('Bull', () => hit(25, 2)), key('Miss', () => hit(0)))
     : el('div', { class: 'keys cricket-keys' }, [20, 19, 18, 17, 16, 15, 25].map((n) => [
       el('span', { class: 'row-mark' }, markSymbol(p.marks[n])),
       key(n === 25 ? '25' : String(n), () => hit(n, 1), p.marks[n] >= 3 ? 'closed' : ''),
       key(n === 25 ? 'Bull' : `D${n}`, () => hit(n, 2), p.marks[n] >= 3 ? 'closed' : ''),
-      n === 25 ? key('0', () => hit(0), '', { 'aria-label': t('Kein Treffer') }) : key(`T${n}`, () => hit(n, 3), p.marks[n] >= 3 ? 'closed' : ''),
+      n === 25 ? key('Miss', () => hit(0)) : key(`T${n}`, () => hit(n, 3), p.marks[n] >= 3 ? 'closed' : ''),
     ]));
 
   return el('div', { class: `pad ${fixing ? 'fixing' : ''}` }, bar, head,
