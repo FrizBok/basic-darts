@@ -58,7 +58,7 @@ async function handle(e) {
   const m = current()?.match;
   if (e.type === 'ready') return say('Bereit. Wirf den ersten Dart.');
   if (e.type === 'lost') { stop(); return say('Das Bild hat sich stark verändert. Zieh die Darts und suche das Board noch einmal.'); }
-  if (!m || m.finished) { if (e.type === 'dart') say('Starte zuerst ein Spiel.'); return; }
+  if (!m || m.finished) { if (e.type === 'dart') say(m?.canGoOn ? 'Wähle zuerst, ob ihr weiterspielt.' : 'Starte zuerst ein Spiel.'); return; }
   if (e.type === 'dart') {
     lastDart = e.image;
     if (!await play('/dart', { n: e.n, m: e.m })) return;

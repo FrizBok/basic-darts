@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
-import { applyDart, createMatch, derive, fix, next, undo } from './engine.js';
+import { applyDart, createMatch, derive, fix, goOn, next, undo } from './engine.js';
 import { playerStats } from './stats.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -79,7 +79,8 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
   const player = (id) => base.players.find((p) => p.id === id && !p.archived) ?? fail(404, 'Diesen Spieler gibt es nicht');
   const checkFree = (players, board) => {
     for (const other of base.boards.filter((b) => b.id !== board)) {
-      const m = active(other.id), busy = m && !derive(m).finished && players.find((id) => m.players.includes(id));
+      const m = active(other.id), s = m && derive(m);
+      const busy = m && !s.finished && players.find((id) => m.players.some((p, i) => p === id && !s.places.includes(i)));
       if (busy) fail(409, `${nameOf(busy)} spielt gerade an ${other.name}`);
     }
   };
@@ -101,7 +102,7 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
       matches: matches.filter((m) => m.darts.length).slice(-15).reverse().map((m) => {
         const s = derive(m);
         return { id: m.id, type: m.type, config: m.config, startedAt: m.startedAt, running: !m.closed,
-          winner: s.finished ? nameOf(m.players[s.winner]) : null, players: s.players.map((p) => ({ name: nameOf(p.id), legs: p.legs })) };
+          winner: s.winner !== null ? nameOf(m.players[s.winner]) : null, players: s.players.map((p) => ({ name: nameOf(p.id), legs: p.legs })) };
       }),
     }),
     'POST /api/players': (body) => {
@@ -142,6 +143,7 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
     'POST /match/dart': change((m, body) => applyDart(m, body)),
     'POST /match/undo': change((m) => undo(m)),
     'POST /match/next': change((m) => next(m)),
+    'POST /match/weiter': change((m) => goOn(m)),
     'POST /match/fix': change((m, body) => fix(m, body)),
     'POST /match/end': (body, board) => { close(running(board)); return { ok: true }; },
     'POST /match/rematch': (body, board) => {

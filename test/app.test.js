@@ -189,3 +189,20 @@ test('Nach dem Spielende darf man an einem anderen Board weiterspielen', async (
   assert.equal((await call('POST', '/api/boards/1/match/rematch')).status, 409);
   assert.ok((await call('GET', '/api/state')).body.boards[0].match, 'abgelehnte Revanche lässt das alte Spiel stehen');
 });
+
+test('Weiterspielen über die API: Sieger ist frei für ein anderes Board, die übrigen nicht', async (t) => {
+  const { call } = await boot(t);
+  const ids = [];
+  for (const name of ['Anna', 'Ben', 'Cem']) ids.push((await call('POST', '/api/players', { name })).body.id);
+  const two = (await call('POST', '/api/boards', {})).body;
+  await call('POST', '/api/boards/1/match', { type: 'x01', players: ids, config: { start: 101 } });
+  assert.equal((await call('POST', '/api/boards/1/match/weiter')).status, 400);
+  await call('POST', '/api/boards/1/match/dart', { n: 17, m: 3 });
+  await call('POST', '/api/boards/1/match/dart', { n: 25, m: 2 });
+  const { status, body } = await call('POST', '/api/boards/1/match/weiter');
+  assert.equal(status, 200);
+  assert.equal(body.state.boards[0].match.finished, false);
+  assert.equal((await call('GET', '/api/stats')).body.matches[0].winner, 'Anna');
+  assert.equal((await call('POST', `/api/boards/${two.id}/match`, { type: 'x01', players: [ids[1]] })).status, 409);
+  assert.equal((await call('POST', `/api/boards/${two.id}/match`, { type: 'x01', players: [ids[0]] })).status, 200);
+});

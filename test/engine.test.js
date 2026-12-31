@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, applyDart, undo, next, fix, derive, checkout } from '../src/engine.js';
+import { createMatch, applyDart, undo, next, fix, goOn, derive, checkout } from '../src/engine.js';
 
 const D = (n) => ({ n, m: 2 }), T = (n) => ({ n, m: 3 }), S = (n) => ({ n, m: 1 }), X = { n: 0, m: 0 };
 const x01 = (config = {}, players = ['a', 'b']) => createMatch({ type: 'x01', players, config });
@@ -161,4 +161,70 @@ test('Jeder Rest bis 170 hat einen gültigen Checkout, außer den sieben unmögl
     assert.equal(way.at(-1).m, 2, `Rest ${rest} endet auf Doppel`);
   }
   assert.deepEqual(none, [159, 162, 163, 165, 166, 168, 169]);
+});
+
+const B50 = { n: 25, m: 2 };
+const win101 = [T(17), B50];
+
+test('Weiterspielen: nach dem Sieger spielen die übrigen um Platz 2, der Sieger wird übersprungen', () => {
+  const m = x01({ start: 101 }, ['a', 'b', 'c']);
+  let s = play(m, ...win101);
+  assert.equal(s.finished, true); assert.equal(s.canGoOn, true); assert.deepEqual(s.places, [0]);
+  goOn(m);
+  s = derive(m);
+  assert.equal(s.finished, false); assert.equal(s.winner, 0); assert.equal(s.current, 1);
+  s = play(m, X, X, X, S(1), X, X);
+  assert.equal(s.current, 1, 'a ist fertig und wird übersprungen');
+  s = play(m, ...win101);
+  assert.equal(s.finished, true); assert.equal(s.winner, 0); assert.deepEqual(s.places, [0, 1]);
+  assert.equal(s.players[2].remaining, 100);
+  goOn(m);
+  s = play(m, S(20), D(20), D(20));
+  assert.deepEqual(s.places, [0, 1, 2]); assert.equal(s.canGoOn, false);
+  assert.throws(() => goOn(m), /niemand/);
+});
+
+test('Weiterspielen geht nur nach einem Sieg, auch zu zweit, aber nicht allein', () => {
+  const two = x01({ start: 101 });
+  assert.throws(() => goOn(two), /läuft/);
+  assert.equal(play(two, ...win101).canGoOn, true);
+  assert.equal(play(x01({ start: 101 }, ['a']), ...win101).canGoOn, false);
+});
+
+test('Zurück nach dem Weiterspielen führt zur Auswahl, Korrigieren ändert den Siegwurf', () => {
+  const m = x01({ start: 101 }, ['a', 'b', 'c']);
+  play(m, ...win101); goOn(m); undo(m);
+  assert.equal(derive(m).finished, true); assert.equal(m.darts.length, 2);
+  goOn(m); fix(m, S(10));
+  const s = derive(m);
+  assert.equal(s.winner, null); assert.equal(s.players[0].remaining, 40);
+});
+
+test('Weiterspielen mit Legs: neues Leg unter den übrigen, gewonnene Legs bleiben', () => {
+  const m = x01({ start: 101, legs: 2 }, ['a', 'b', 'c']);
+  play(m, ...win101, ...win101); // Leg 1 a, Leg 2 b
+  let s = play(m, X, X, X, ...win101); // Leg 3 beginnt c, dann a
+  assert.equal(s.winner, 0); assert.equal(s.canGoOn, true);
+  goOn(m); s = derive(m);
+  assert.deepEqual(s.players.map((p) => p.legs), [2, 1, 0]);
+  assert.equal(s.players[2].remaining, 101); assert.notEqual(s.current, 0);
+  while (derive(m).current !== 1) next(m);
+  s = play(m, ...win101);
+  assert.deepEqual(s.places, [0, 1]);
+  assert.equal(s.canGoOn, false, 'allein weitere Legs zu spielen ergibt keinen Sinn');
+});
+
+test('Cricket weiterspielen: nur die übrigen zählen, wer schon alles zu hat, bekommt sofort seinen Platz', () => {
+  const all = [T(20), T(19), T(18), T(17), T(16), T(15), B50, S(25)];
+  const m = cricket({}, ['a', 'b', 'c']);
+  play(m, T(20), T(20), T(19), T(20), T(19), T(18), X, X, X); // a 60 Punkte
+  play(m, T(18), T(17), T(16), T(17), T(16), T(15), X, X, X);
+  play(m, X, X, X, B50, S(25), X, X, X, X); // b alles zu, aber hinten
+  let s = play(m, T(15), B50, S(25));
+  assert.deepEqual(s.places, [0, 1]); assert.equal(s.canGoOn, true);
+  goOn(m); s = derive(m);
+  assert.equal(s.current, 2);
+  s = play(m, ...all);
+  assert.deepEqual(s.places, [0, 1, 2]);
+  assert.equal(s.players[2].points, 0, 'alle anderen haben zu');
 });

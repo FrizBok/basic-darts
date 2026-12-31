@@ -18,7 +18,7 @@ export function playerStats(id, matches) {
     if (seat < 0 || !match.darts.length) continue;
     const s = derive(match);
     played += 1;
-    if (s.finished && match.players.length > 1) { decided += 1; if (s.winner === seat) wins += 1; }
+    if (s.winner !== null && match.players.length > 1) { decided += 1; if (s.winner === seat) wins += 1; }
     const own = s.log.filter((v) => v.player === seat);
     if (!s.finished && s.current === seat && s.visit.length) {
       own.push({ darts: s.visit, score: s.visitScore, useful: 0, leg: s.leg, partial: true });
@@ -46,9 +46,9 @@ export function playerStats(id, matches) {
       else if (v.score >= 100) x.s100 += 1;
       else if (v.score >= 60) x.s60 += 1;
       if (v.won) {
-        x.legs += 1;
         x.highestCheckout = Math.max(x.highestCheckout ?? 0, v.score);
-        x.bestLeg = Math.min(x.bestLeg ?? Infinity, legDarts[v.leg]);
+        if (!v.late) x.legs += 1;
+        if (!v.late) x.bestLeg = Math.min(x.bestLeg ?? Infinity, legDarts[v.leg]);
       }
       if (match.config.out === 'double' && v.open) {
         let rest = v.before;

@@ -34,7 +34,10 @@ function build() {
   if (boards.length === 1) localStorage.board = boards[0].id;
   const own = boards.find((b) => b.id === localStorage.board) ?? null;
   return { ...rest, board: own && { id: own.id, name: own.name }, match: own?.match ?? null,
-    boards: boards.map(({ id, name, match }) => ({ id, name, playing: match && !match.finished ? match.players.map((p) => p.name) : null, taken: match && !match.finished ? match.players.map((p) => p.id) : [] })) };
+    boards: boards.map(({ id, name, match }) => {
+      const busy = match && !match.finished ? match.players.filter((p, i) => !match.places.includes(i)) : null;
+      return { id, name, playing: busy?.map((p) => p.name) ?? null, taken: busy?.map((p) => p.id) ?? [] };
+    }) };
 }
 function refresh() {
   const next = build(), print = JSON.stringify(next);
@@ -133,6 +136,13 @@ export function confirmButton(label, sure, run, cls = 'plain') {
   } }, label);
   return b;
 }
+/** Platz eines Spielers, der schon fertig ist, sonst null */
+export const placeOf = (m, i) => (m.places.includes(i) ? `${m.places.indexOf(i) + 1}. Platz` : null);
+/** Bisherige Rangliste. Ist nur noch einer übrig, steht auch sein Platz fest. */
+export const ranking = (m) => {
+  const open = m.players.map((p, i) => i).filter((i) => !m.places.includes(i));
+  return el('ol', { class: 'ranking' }, [...m.places, ...(open.length === 1 ? open : [])].map((i, k) => el('li', {}, el('span', {}, `${k + 1}.`), m.players[i].name)));
+};
 export function markSymbol(count) {
   const g = svg('svg', { viewBox: '0 0 40 40', class: 'mark', 'aria-hidden': 'true' });
   if (count >= 1) g.append(svg('path', { d: 'M9 31 31 9' }));

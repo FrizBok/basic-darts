@@ -51,8 +51,17 @@ export function undo(match) {
   else match.darts.pop();
 }
 
+/** Nach einem Sieg spielen die übrigen weiter. Als Marke zwischen den Würfen bleibt auch das zurücknehmbar. */
+export function goOn(match) {
+  const s = derive(match);
+  if (!s.finished) throw new Error('Das Spiel läuft noch');
+  if (!s.canGoOn) throw new Error('Es ist niemand mehr übrig');
+  match.darts.push({ go: true });
+}
+
 export function fix(match, dart) {
   const clean = cleanDart(dart);
+  if (match.darts.at(-1)?.go) match.darts.pop();
   if (!match.darts.length) throw new Error('Es gibt noch keinen Wurf zum Korrigieren');
   undo(match);
   match.darts.push(clean);
@@ -66,7 +75,14 @@ export function derive(match) {
   const x01 = type === 'x01';
   const players = match.players.map((id) => ({ id, legs: 0, darts: 0, scored: 0 }));
   const log = [];
-  let starter = 0, current = 0, leg = 1, winner = null, visit;
+  // places: Plätze in der Reihenfolge des Fertigwerdens. finished: Es wird gerade nicht geworfen.
+  const places = [], done = (i) => places.includes(i), active = () => players.filter((p, i) => !done(i));
+  let starter = 0, current = 0, leg = 1, finished = false, visit;
+  const after = (i) => { do i = (i + 1) % players.length; while (done(i)); return i; };
+  const cricketDone = (p) => CRICKET.every((n) => p.marks[n] === 3)
+    && active().every((o) => config.mode === 'cutthroat' ? p.points <= o.points : p.points >= o.points);
+  // In einem einzelnen Leg spielt jeder von seinem Stand aus weiter, auch der Letzte. Bei mehreren Legs braucht es dafür zwei.
+  const canGoOn = () => finished && active().length >= (config.legs === 1 ? 1 : 2);
 
   const resetLeg = () => players.forEach((p) => {
     p.legDarts = 0;
@@ -82,20 +98,31 @@ export function derive(match) {
     p.lastVisit = visit;
     log.push(visit);
     if (visit.won) {
-      p.legs += 1;
-      if (p.legs >= config.legs) { winner = current; return; }
-      leg += 1;
-      starter = (starter + 1) % players.length;
-      current = starter;
-      resetLeg();
-    } else current = (current + 1) % players.length;
+      visit.late = config.legs === 1 && places.length > 0; // Platz 2 und weiter, kein gewonnenes Leg
+      if (!visit.late) p.legs += 1;
+      if (p.legs >= config.legs || visit.late) {
+        places.push(current);
+        // Wer beim Cricket schon alles zu hat und nun vorn liegt, müsste nichts mehr treffen.
+        if (!x01 && config.legs === 1) for (let i; (i = players.findIndex((o, k) => !done(k) && cricketDone(o))) >= 0;) places.push(i);
+        finished = true;
+        return;
+      }
+      nextLeg();
+    } else current = after(current);
     openVisit();
   };
+  const nextLeg = () => { leg += 1; starter = after(starter); current = starter; resetLeg(); };
 
   resetLeg();
   openVisit();
   for (const d of match.darts) {
-    if (winner !== null) break;
+    if (d.go) {
+      finished = false;
+      if (config.legs === 1) current = after(current); else nextLeg();
+      openVisit();
+      continue;
+    }
+    if (finished) break;
     const p = players[current];
     visit.darts.push(d);
     p.darts += 1;
@@ -123,7 +150,7 @@ export function derive(match) {
         const had = p.marks[d.n];
         const extra = Math.max(0, had + d.m - 3);
         p.marks[d.n] = Math.min(3, had + d.m);
-        const openRivals = players.filter((o) => o !== p && o.marks[d.n] < 3);
+        const openRivals = active().filter((o) => o !== p && o.marks[d.n] < 3);
         const useful = d.m - extra + (openRivals.length ? extra : 0);
         visit.useful += useful;
         p.scored += useful;
@@ -133,23 +160,20 @@ export function derive(match) {
           else p.points += extra * d.n;
         }
       }
-      if (CRICKET.every((n) => p.marks[n] === 3)) {
-        visit.won = players.every((o) => config.mode === 'cutthroat' ? p.points <= o.points : p.points >= o.points);
-      }
+      visit.won = cricketDone(p);
     }
     if (visit.won || visit.bust || visit.darts.length === 3) closeVisit();
   }
 
-  const finished = winner !== null;
   players.forEach((p, i) => {
     p.average = p.darts ? (p.scored / p.darts) * 3 : null;
     // Wer wartet, sieht schon den Weg für seine nächste volle Aufnahme.
-    p.checkout = x01 && !finished && p.open
+    p.checkout = x01 && !finished && !done(i) && p.open
       ? checkout(p.remaining, i === current ? 3 - visit.darts.length : 3, config.out) ?? null : null;
   });
   return {
-    type, config, players, log, leg, finished, winner,
-    current: finished ? winner : current,
+    type, config, players, log, leg, finished, places, canGoOn: canGoOn(), winner: places[0] ?? null,
+    current,
     visit: finished ? [] : visit.darts,
     visitScore: finished ? 0 : visit.score,
   };

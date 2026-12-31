@@ -1,5 +1,5 @@
 import { checkoutTiles } from './checkout.js';
-import { boardList, chooseBoard, dartName, el, gameName, live, markSymbol, num, stayAwake } from './common.js';
+import { boardList, chooseBoard, dartName, el, gameName, live, markSymbol, num, placeOf, ranking, stayAwake } from './common.js';
 
 const root = document.querySelector('main'), call = document.querySelector('.call');
 let before = null, callTimer, choosing = false;
@@ -8,21 +8,21 @@ const slots = (m) => el('ol', { class: 'slots' }, [0, 1, 2].map((i) =>
   el('li', { class: m.visit[i] ? 'thrown' : '' }, m.visit[i] ? dartName(m.visit[i]) : '')));
 const legs = (m, p) => m.config.legs > 1 && el('p', { class: 'legs', 'aria-label': `${p.legs} Legs` }, Array.from({ length: m.config.legs }, (_, l) => el('i', { class: l < p.legs ? 'won' : '' })));
 const facts = (p) => el('p', { class: 'facts' }, `Average ${num(p.average)}${p.lastVisit ? `, zuletzt ${p.lastVisit.bust ? 'überworfen' : p.lastVisit.score}` : ''}`);
-const panel = (m, p, on) => el('section', { class: `player ${on ? 'on' : ''}` },
+const panel = (m, p, on, place = null) => el('section', { class: `player ${on ? 'on' : ''}` },
   el('header', {}, el('h2', {}, p.name), legs(m, p)),
-  el('p', { class: 'rest' }, String(p.remaining)),
+  el('p', { class: `rest ${place ? 'placed' : ''}` }, place ?? String(p.remaining)),
   checkoutTiles(on ? p.checkout : null),
   on && !m.finished ? slots(m) : facts(p));
 
 function x01(m) {
-  if (m.players.length < 3) return el('div', { class: 'boards', style: `--n:${m.players.length}` }, m.players.map((p, i) => panel(m, p, i === m.current)));
+  if (m.players.length < 3) return el('div', { class: 'boards', style: `--n:${m.players.length}` }, m.players.map((p, i) => panel(m, p, i === m.current, placeOf(m, i))));
   // Ab drei Spielern: wer wirft groß, alle zusammen als ruhige Liste in fester Reihenfolge.
   return el('div', { class: 'boards crowd' }, panel(m, m.players[m.current], true),
-    el('ol', { class: 'line-up' }, m.players.map((p, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, p.name), legs(m, p), el('strong', {}, String(p.remaining))))));
+    el('ol', { class: 'line-up' }, m.players.map((p, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, p.name), legs(m, p), el('strong', { class: placeOf(m, i) ? 'placed' : '' }, placeOf(m, i) ?? String(p.remaining))))));
 }
 function cricket(m) {
   return el('table', { class: 'chalk' },
-    el('thead', {}, el('tr', {}, el('td', {}), m.players.map((p, i) => el('th', { class: i === m.current ? 'on' : '', scope: 'col' }, el('span', {}, p.name), el('strong', {}, String(p.points)), legs(m, p))))),
+    el('thead', {}, el('tr', {}, el('td', {}), m.players.map((p, i) => el('th', { class: i === m.current ? 'on' : '', scope: 'col' }, el('span', {}, p.name), el('strong', {}, String(p.points)), legs(m, p), placeOf(m, i) && el('small', {}, placeOf(m, i)))))),
     el('tbody', {}, [20, 19, 18, 17, 16, 15, 25].map((n) => el('tr', { class: m.players.every((p) => p.marks[n] >= 3) ? 'dead' : '' },
       el('th', { scope: 'row' }, n === 25 ? 'Bull' : String(n)),
       m.players.map((p, i) => el('td', { class: i === m.current ? 'on' : '', 'aria-label': `${p.marks[n]} Treffer` }, markSymbol(p.marks[n])))))),
@@ -48,7 +48,7 @@ function shout(text, small) {
   callTimer = setTimeout(() => call.classList.remove('show'), 1900);
 }
 function announce(m, old) {
-  if (!old || old.id !== m.id || m.throws <= old.throws) { call.classList.remove('show'); return; }
+  if (!old || old.id !== m.id || old.finished || m.throws <= old.throws) { call.classList.remove('show'); return; }
   const v = m.last;
   if (!v || m.finished || m.visit.length || m.leg !== old.leg && !v.won) return;
   const name = m.players[v.player].name;
@@ -72,7 +72,7 @@ function draw(state) {
   }
   if (!m) { idle(state); return; }
   root.replaceChildren(m.type === 'x01' ? x01(m) : cricket(m),
-    m.finished ? el('div', { class: 'winner' }, el('h1', {}, m.players[m.winner].name), el('p', {}, 'gewinnt das Spiel')) : '');
+    m.finished ? el('div', { class: 'winner' }, m.places.length > 1 ? ranking(m) : [el('h1', {}, m.players[m.winner].name), el('p', {}, 'gewinnt das Spiel')]) : '');
 }
 live((state) => {
   const old = before?.match;

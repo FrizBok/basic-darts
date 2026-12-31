@@ -251,3 +251,12 @@ video { width: 100%; }
 .choose .board-list button { min-height: 84px; font-size: 1.3rem; }
 .choose .board-list strong { font-size: 2.4rem; }
 .board-tag { background: var(--bg); color: var(--text); border-radius: 22px; box-shadow: inset 0 0 0 1.5px var(--line); position: fixed; top: calc(env(safe-area-inset-top) + 8px); right: 12px; min-height: 44px; padding: 0 14px; font-weight: 700; font-size: 1.1rem; z-index: 2; }
+
+/* Plätze, wenn nach dem Sieger weitergespielt wird */
+.ranking li { display: flex; gap: .4em; font-family: "Sofia Sans Extra Condensed", "Sofia Sans", sans-serif; font-weight: 750; line-height: 1.1; overflow-wrap: anywhere; }
+.result .ranking { font-size: 2rem; }
+.winner .ranking { font-size: min(9vw, calc(74vh / 8)); text-align: left; }
+.winner .ranking li:first-child { font-size: 1.6em; font-weight: 850; }
+.rest.placed { font-size: min(26cqw, 40cqh); }
+.line-up .placed { font-size: min(5.5vh, 2.8rem); }
+.chalk thead small { display: block; font-size: min(3.4vh, 1.6rem); }

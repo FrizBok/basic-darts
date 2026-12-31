@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, applyDart } from '../src/engine.js';
+import { createMatch, applyDart, goOn } from '../src/engine.js';
 import { playerStats } from '../src/stats.js';
 
 const X = { n: 0, m: 0 }, B = { n: 25, m: 2 };
@@ -46,4 +46,15 @@ test('Cricket: Treffer pro Runde zählen nur nützliche Treffer', () => {
 test('Spieler ohne Spiele hat leere Werte statt NaN', () => {
   const s = playerStats('z', []);
   assert.equal(s.x01.average, null); assert.equal(s.cricket.mpr, null); assert.equal(s.winRate, null);
+});
+
+test('Weiterspielen: Platz 2 ist kein Sieg und kein gewonnenes Leg, der Sieg zählt auch ohne Ende', () => {
+  const m = mk('x01', { start: 101 }, [{ n: 17, m: 3 }, B], ['a', 'b', 'c']);
+  goOn(m);
+  assert.equal(playerStats('a', [m]).wins, 1);
+  assert.equal(playerStats('b', [m]).decided, 1);
+  [{ n: 17, m: 3 }, B].forEach((d) => applyDart(m, d));
+  const s = playerStats('b', [m]);
+  assert.equal(s.wins, 0); assert.equal(s.x01.legsWon, 0); assert.equal(s.x01.bestLeg, null);
+  assert.equal(s.x01.highestCheckout, 101); assert.equal(s.x01.checkoutRate, 100);
 });

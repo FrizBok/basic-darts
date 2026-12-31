@@ -26,6 +26,7 @@ Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Safari-L
 - **X01:** 101, 301, 501, 701 mit Single, Double oder Master out, Single oder Double in, Legs, Checkout als einzelne Kacheln unter der Punktzahl
 - **Cricket:** Standard und Cut-throat, mit Legs
 - Mehrere Boards mit eigenen Spielen gleichzeitig, jedes iPad zeigt sein Board
+- Ist einer fertig, könnt ihr wählen: Die übrigen spielen um die weiteren Plätze weiter, oder ihr hört auf. Sieg und gewonnenes Leg zählen nur für Platz 1
 - 1 bis 8 Spieler je Spiel, Zurück, Korrigieren des letzten Darts (im Menü), Revanche
 - Jede Eingabe und jedes Zurück erscheint sofort auf allen Geräten
 - **Statistik:** Average, erste 9 Darts, Doppelquote, höchster Checkout, bestes Leg, 180er, Treffer pro Runde, Trefferkarte und Verlauf
