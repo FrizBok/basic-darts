@@ -1,4 +1,4 @@
-import { act, COLORS, confirmButton, current, el, gameName, live, num, stayAwake, svg, toast } from './common.js';
+import { act, COLORS, confirmButton, current, el, fold, gameName, live, num, stayAwake, svg, toast } from './common.js';
 import { pad } from './pad.js';
 import { hitMap } from './board.js';
 
@@ -9,15 +9,16 @@ const setup = { type: 'x01', players: null, start: 501, out: 'double', in: 'sing
 // Tablets fragen einmal, ob sie Anzeige oder Eingabe sein sollen.
 if (!localStorage.role && Math.min(innerWidth, innerHeight) >= 700) tab = 'geraet';
 
+const go = (id) => { tab = id; if (id === 'statistik') loadStats(); draw(); scrollTo(0, 0); };
 const draw = () => {
   const state = current();
   if (!state) return;
   document.body.dataset.tab = tab;
   const playing = tab === 'spiel' && state.match;
   document.body.classList.toggle('playing', Boolean(playing));
-  nav.replaceChildren(...[['spiel', 'Spiel'], ['spieler', 'Spieler'], ['statistik', 'Statistik'], ['mehr', 'Farbe & Geräte']].map(([id, label]) =>
-    el('button', { type: 'button', 'aria-current': tab === id ? 'page' : null, onclick: () => { tab = id; if (id === 'statistik') loadStats(); draw(); scrollTo(0, 0); } }, label)));
-  view.replaceChildren(...[{ spiel: () => (state.match ? pad(state, draw) : newGame(state)), spieler, statistik, mehr, geraet }[tab](state)].flat());
+  nav.replaceChildren(...[['spiel', 'Spiel'], ['spieler', 'Spieler'], ['statistik', 'Statistik'], ['mehr', 'Mehr']].map(([id, label]) =>
+    el('button', { type: 'button', 'aria-current': tab === id ? 'page' : null, onclick: () => go(id) }, label)));
+  view.replaceChildren(...[{ spiel: () => (state.match ? pad(state, draw, [['Statistik', () => go('statistik')], ['Farbe und Geräte', () => go('mehr')]]) : newGame(state)), spieler, statistik, mehr, geraet }[tab](state)].flat());
 };
 
 const choice = (label, key, options) => el('fieldset', { class: 'choice' }, el('legend', {}, label),
@@ -33,19 +34,20 @@ function newGame(state) {
   return [
     el('h1', {}, 'Neues Spiel'),
     choice('Spielart', 'type', [['x01', 'X01'], ['cricket', 'Cricket']]),
-    el('fieldset', { class: 'choice' }, el('legend', {}, 'Spieler in Wurfreihenfolge'),
+    el('fieldset', { class: 'choice' }, el('legend', {}, 'Wer spielt?'),
       el('div', { class: 'people' }, state.players.map((p) => {
         const at = setup.players.indexOf(p.id);
         return el('button', { type: 'button', 'aria-pressed': String(at >= 0), onclick: () => {
           if (at >= 0) setup.players.splice(at, 1); else if (setup.players.length < 8) setup.players.push(p.id); else toast('Höchstens 8 Spieler');
           remember(); draw();
-        } }, at >= 0 && el('b', {}, String(at + 1)), p.name);
+        } }, el('span', {}, p.name), at >= 0 && el('b', {}, `${at + 1}.`));
       }))),
-    x01 && choice('Startpunkte', 'start', [101, 301, 501, 701].map((v) => [v, String(v)])),
-    x01 && choice('Ende', 'out', [['double', 'Double out'], ['single', 'Single out'], ['master', 'Master out']]),
-    x01 && choice('Anfang', 'in', [['single', 'Single in'], ['double', 'Double in']]),
-    !x01 && choice('Punkte', 'mode', [['standard', 'Für mich'], ['cutthroat', 'Gegen die anderen']]),
-    choice('Legs zum Sieg', 'legs', [1, 2, 3, 4, 5].map((v) => [v, String(v)])),
+    fold('regeln', el('span', {}, 'Regeln ', el('strong', {}, gameName({ type: setup.type, config: setup }))),
+      x01 && choice('Startpunkte', 'start', [101, 301, 501, 701].map((v) => [v, String(v)])),
+      x01 && choice('Ende', 'out', [['double', 'Double'], ['single', 'Single'], ['master', 'Master']]),
+      x01 && choice('Anfang', 'in', [['single', 'Single'], ['double', 'Double']]),
+      !x01 && choice('Punkte', 'mode', [['standard', 'Für mich'], ['cutthroat', 'Gegen die anderen']]),
+      choice('Legs zum Sieg', 'legs', [1, 2, 3, 4, 5].map((v) => [v, String(v)]))),
     el('button', { type: 'button', class: 'main', disabled: !setup.players.length, onclick: () => {
       const { type, players, start, out, legs, mode } = setup;
       act('POST', '/api/match', { type, players, config: x01 ? { start, out, in: setup.in, legs } : { mode, legs } });
@@ -89,17 +91,14 @@ function statistik() {
       el('dl', { class: 'figures lead' }, row('3-Dart-Average', num(s.x01.average)), row('Siege', `${s.wins} von ${s.decided}`), row('Doppelquote', s.x01.checkoutRate === null ? '–' : `${num(s.x01.checkoutRate)} %`)),
       thrown && hitMap(s.hits),
       s.history.length > 1 && trend(s.history),
-      el('h2', {}, 'X01'),
-      el('dl', { class: 'figures' }, row('Erste 9 Darts', num(s.x01.first9)), row('Höchste Aufnahme', s.x01.highestVisit), row('Höchster Checkout', s.x01.highestCheckout),
-        row('Bestes Leg', s.x01.bestLeg && `${s.x01.bestLeg} Darts`), row('180er', String(s.x01.s180)), row('140 und mehr', String(s.x01.s140)), row('100 und mehr', String(s.x01.s100)), row('60 und mehr', String(s.x01.s60))),
-      el('h2', {}, 'Cricket'),
-      el('dl', { class: 'figures' }, row('Treffer pro Runde', num(s.cricket.mpr, 2)), row('Beste Runde', s.cricket.bestVisit && `${s.cricket.bestVisit} Treffer`))),
-    el('h2', {}, 'Letzte Spiele'),
-    stats.matches.length ? el('ul', { class: 'log' }, stats.matches.map((g) => el('li', {},
+      fold('x01', 'Alle X01-Werte', el('dl', { class: 'figures' }, row('Erste 9 Darts', num(s.x01.first9)), row('Höchste Aufnahme', s.x01.highestVisit), row('Höchster Checkout', s.x01.highestCheckout),
+        row('Bestes Leg', s.x01.bestLeg && `${s.x01.bestLeg} Darts`), row('180er', String(s.x01.s180)), row('140 und mehr', String(s.x01.s140)), row('100 und mehr', String(s.x01.s100)), row('60 und mehr', String(s.x01.s60)))),
+      fold('cricket', 'Cricket-Werte', el('dl', { class: 'figures' }, row('Treffer pro Runde', num(s.cricket.mpr, 2)), row('Beste Runde', s.cricket.bestVisit && `${s.cricket.bestVisit} Treffer`)))),
+    fold('spiele', 'Letzte Spiele', stats.matches.length ? el('ul', { class: 'log' }, stats.matches.map((g) => el('li', {},
       el('div', {}, el('strong', {}, g.players.map((q) => q.name).join(' gegen ')),
         el('p', {}, `${g.winner ? `${g.winner} gewinnt` : g.running ? 'Läuft gerade' : 'Abgebrochen'}, ${gameName(g)}`),
         el('p', {}, new Date(g.startedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }))),
-      !g.running && confirmButton('Löschen', 'Wirklich?', async () => { if (await act('DELETE', `/api/matches/${g.id}`)) loadStats(); })))) : el('p', {}, 'Noch keine Spiele.'),
+      !g.running && confirmButton('Löschen', 'Wirklich?', async () => { if (await act('DELETE', `/api/matches/${g.id}`)) loadStats(); })))) : el('p', {}, 'Noch keine Spiele.')),
   ].filter(Boolean);
 }
 
@@ -132,18 +131,13 @@ function mehr(state) {
     el('div', { class: 'swatches' }, Object.entries(COLORS).map(([id, label]) => el('button', { type: 'button', 'data-color': id, 'aria-pressed': String(state.color === id),
       onclick: () => act('PUT', '/api/settings', { color: id }) }, label))),
     el('h2', {}, 'Geräte'),
-    el('p', {}, 'Die Farbe und jeder Wurf erscheinen sofort auf allen verbundenen Geräten.'),
-    el('a', { class: 'second', href: '/anzeige' }, 'Punkteanzeige öffnen'),
-    el('h2', {}, 'Kamera am Board'),
-    el('p', {}, 'Das iPhone steht fest auf einem Stativ und trägt Treffer selbst ein. Diese Funktion ist experimentell.'),
-    !trusted && el('p', {}, 'Safari warnt beim ersten Öffnen vor dem Zertifikat. Tippe auf „Details einblenden“ und dann auf „diese Website öffnen“.'),
-    el('a', { class: 'second', href: camera }, 'Kamera öffnen'),
-    !trusted && el('p', {}, el('a', { href: '/zertifikat' }, 'Zertifikat laden'), ', um die Warnung dauerhaft loszuwerden. Die Schritte stehen in der README.'),
-    state.info.login && el('h2', {}, 'Anmeldung'),
+    el('div', { class: 'links' }, el('a', { href: '/anzeige' }, 'Punkteanzeige für das iPad'), el('a', { href: camera }, 'Kamera am Board (experimentell)')),
+    !trusted && fold('zertifikat', 'Safari warnt bei der Kamera?', el('p', {}, 'Tippe auf „Details einblenden“ und dann auf „diese Website öffnen“.'),
+      el('p', {}, el('a', { href: '/zertifikat' }, 'Zertifikat laden'), ', um die Warnung dauerhaft loszuwerden. Die Schritte stehen in der README.')),
     state.info.login && confirmButton('Auf diesem Gerät abmelden', 'Wirklich abmelden?', async () => {
       const res = await fetch('/api/logout', { method: 'POST' }).catch(() => null);
       if (res) location.href = '/anmelden'; else toast('Der Server ist nicht erreichbar');
-    }, 'second'),
+    }),
   ].filter(Boolean);
 }
 

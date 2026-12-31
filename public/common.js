@@ -30,7 +30,7 @@ function accept(next) {
   if (state && next.rev < state.rev) return;
   state = next;
   document.documentElement.dataset.color = localStorage.color = next.color;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--ground').trim());
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
   for (const fn of listeners) fn(next);
 }
 export const current = () => state;
@@ -89,6 +89,14 @@ export function stayAwake() {
   document.addEventListener('visibilitychange', ask);
   document.addEventListener('pointerdown', ask, { once: true });
 }
+
+const unfolded = new Set();
+/** Aufklappbarer Bereich, der beim Neuzeichnen offen bleibt. */
+export function fold(id, label, ...content) {
+  return el('details', { class: 'fold', open: unfolded.has(id), ontoggle: (e) => { if (e.target.open) unfolded.add(id); else unfolded.delete(id); } },
+    el('summary', {}, label), el('div', { class: 'fold-body' }, content));
+}
+export const unfold = (id, on) => { if (on) unfolded.add(id); else unfolded.delete(id); };
 
 /** Zwei-Schritt-Knopf für endgültige Aktionen, ohne Systemdialog. */
 export function confirmButton(label, sure, run, cls = 'plain') {
