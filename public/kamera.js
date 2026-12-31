@@ -1,4 +1,5 @@
 import { boardList, chooseBoard, current, dartName, el, live, play, stayAwake, toast } from './common.js';
+import { follow } from './countdown.js';
 import { t } from './i18n.js';
 import { pad } from './pad.js';
 import { ANCHORS, ANCHOR_NAMES, findBoard, homography, project, Tracker, viewAngle } from './vision.js';
@@ -130,7 +131,7 @@ let seat = null;
 live((s) => {
   const now = s.match && `${s.match.id}/${s.match.leg}/${s.match.current}`;
   if (seat && now !== seat && tracker?.darts) tracker.waitForEmpty();
-  seat = now; drawPad();
+  seat = now; follow(s.match); drawPad();
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && step !== 'start' && video.paused) video.play().catch(() => toast('Tippe auf „Neu einrichten“, um die Kamera neu zu starten.')); });
 addEventListener('resize', paint);

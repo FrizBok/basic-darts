@@ -1,5 +1,6 @@
 // Punkteingabe: aktueller Spieler, drei Darts und das Tastenfeld.
 import { checkoutTiles } from './checkout.js';
+import { shownScore } from './countdown.js';
 import { t } from './i18n.js';
 import { confirmButton, dartName, el, fold, gameName, markSymbol, placeOf, play, ranking, trainingResult, unfold } from './common.js';
 
@@ -33,11 +34,11 @@ export function pad(state, refresh, links = []) {
       confirmButton(t('Spiel beenden'), t('Wirklich beenden?'), () => { unfold('menu', false); play('/end'); }, '')));
   const head = el('section', { class: `turn ${x01 ? '' : 'plain-turn'}` },
     el('div', { class: 'turn-top' }, el('h1', {}, p.name), el('ol', { class: 'slots', 'aria-label': t('Darts dieser Aufnahme') }, slots)),
-    el('p', { class: 'turn-score' }, String(x01 ? p.standing : p.points)),
+    el('p', { class: 'turn-score', 'data-count': m.current }, x01 ? shownScore(m, m.current) : String(p.points)),
     x01 && checkoutTiles(p.checkout ?? p.later, !p.checkout));
   const others = training ? el('ul', { class: 'others' }, el('li', {}, t('Runde {n} von {total}', { n: m.leg, total: m.config.rounds })),
     m.players.map((o) => el('li', {}, el('span', {}, m.players.length > 1 ? o.name : t('Geschafft')), el('strong', {}, String(o.hits))))) : m.players.length > 1 && el('ul', { class: 'others' }, m.players.map((o, i) => i !== m.current && el('li', {},
-    el('span', {}, o.name), el('strong', {}, placeOf(m, i) ?? String(x01 ? o.remaining : o.points)), m.config.legs > 1 && el('small', {}, t('{n} Legs', { n: o.legs })))));
+    el('span', {}, o.name), el('strong', { 'data-count': i }, placeOf(m, i) ?? (x01 ? shownScore(m, i) : String(o.points))), m.config.legs > 1 && el('small', {}, t('{n} Legs', { n: o.legs })))));
 
   const keys = x01
     ? el('div', { class: 'keys' }, Array.from({ length: 20 }, (_, i) => key(String(i + 1), () => hit(i + 1))),

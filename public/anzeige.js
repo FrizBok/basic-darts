@@ -1,26 +1,29 @@
 import { checkoutTiles } from './checkout.js';
 import { boardList, chooseBoard, dartName, el, gameName, live, markSymbol, num, placeOf, ranking, stayAwake, toast, trainingResult } from './common.js';
+import { counting, follow, shownScore } from './countdown.js';
 import { chooseLang, lang, LANGS, t } from './i18n.js';
 import { createPlayer, line, phrase, upcoming } from './voice.js';
 
 const root = document.querySelector('main'), call = document.querySelector('.call');
 let before = null, callTimer, choosing = false;
 
-const slots = (m) => el('ol', { class: 'slots' }, [0, 1, 2].map((i) =>
-  el('li', { class: m.visit[i] ? 'thrown' : '' }, m.visit[i] ? dartName(m.visit[i]) : '')));
+const slots = (m, darts = m.visit) => el('ol', { class: 'slots' }, [0, 1, 2].map((i) =>
+  el('li', { class: darts[i] ? 'thrown' : '' }, darts[i] ? dartName(darts[i]) : '')));
 const legs = (m, p) => m.config.legs > 1 && el('p', { class: 'legs', 'aria-label': t('{n} Legs', { n: p.legs }) }, Array.from({ length: m.config.legs }, (_, l) => el('i', { class: l < p.legs ? 'won' : '' })));
 const facts = (p) => el('p', { class: 'facts' }, `${t('Average {v}', { v: num(p.average) })}${p.lastVisit ? t(', zuletzt {v}', { v: p.lastVisit.bust ? t('überworfen') : p.lastVisit.score || 'Miss' }) : ''}`);
-const panel = (m, p, on, place = null) => el('section', { class: `player ${on ? 'on' : ''}` },
+const panel = (m, p, on, place = null, past = null) => el('section', { class: `player ${on ? 'on' : ''}` },
   el('header', {}, el('h2', {}, p.name), legs(m, p)),
-  el('p', { class: `rest ${place ? 'placed' : ''}` }, place ?? String(p.standing)),
-  checkoutTiles(p.checkout ?? p.later, !on || !p.checkout),
-  on && !m.finished ? slots(m) : facts(p));
+  el('p', { class: `rest ${place ? 'placed' : ''}`, 'data-count': m.players.indexOf(p) }, place ?? shownScore(m, m.players.indexOf(p))),
+  checkoutTiles(p.checkout ?? p.later, !on || past || !p.checkout),
+  on && !m.finished ? slots(m, past ?? undefined) : facts(p));
 
 function x01(m) {
   if (m.players.length < 3) return el('div', { class: 'boards', style: `--n:${m.players.length}` }, m.players.map((p, i) => panel(m, p, i === m.current, placeOf(m, i))));
   // Ab drei Spielern: wer wirft groß, alle zusammen als ruhige Liste in fester Reihenfolge.
-  return el('div', { class: 'boards crowd' }, panel(m, m.players[m.current], true),
-    el('ol', { class: 'line-up' }, m.players.map((p, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, p.name, i !== m.current && p.checkout && checkoutTiles(p.checkout, true)), legs(m, p), el('strong', { class: placeOf(m, i) ? 'placed' : '' }, placeOf(m, i) ?? String(p.standing))))));
+  // Der Werfer bleibt groß stehen, bis seine Punkte heruntergezählt sind oder der Nächste wirft.
+  const done = counting(m);
+  return el('div', { class: 'boards crowd' }, done === null ? panel(m, m.players[m.current], true) : panel(m, m.players[done], true, null, m.last.darts),
+    el('ol', { class: 'line-up' }, m.players.map((p, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, p.name, i !== m.current && p.checkout && checkoutTiles(p.checkout, true)), legs(m, p), el('strong', { class: placeOf(m, i) ? 'placed' : '', 'data-count': i }, placeOf(m, i) ?? shownScore(m, i))))));
 }
 function training(m) {
   const p = m.players[m.current];
@@ -105,6 +108,7 @@ live((state) => {
   before = state;
   const sound = state.board?.sound ?? 'aus', voice = state.board?.voice;
   showMute();
+  follow(state.match, { afterCall: true, done: () => draw(before) });
   draw(state);
   if (state.match && !choosing) {
     announce(state.match, old);

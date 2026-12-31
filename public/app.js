@@ -1,4 +1,5 @@
 import { act, boardList, chooseBoard, COLORS, confirmButton, current, el, fold, gameName, LEVELS, live, num, play, stayAwake, svg, toast } from './common.js';
+import { follow } from './countdown.js';
 import { pad } from './pad.js';
 import { compare, leaders } from './leaders.js';
 import { chooseLang, lang, LANGS, locale, t } from './i18n.js';
@@ -190,6 +191,7 @@ live((state) => {
   if (document.activeElement?.tagName === 'INPUT' && ['spieler', 'mehr'].includes(tab) && document.activeElement.value) return;
   if (tab === 'statistik' && wasPlaying !== state.match?.throws) loadStats();
   wasPlaying = state.match?.throws;
+  follow(state.match);
   draw();
 });
 stayAwake();
