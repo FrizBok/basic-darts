@@ -70,11 +70,19 @@ Beispiel für `basic-darts.fl-tecmedia.de`. Der Proxy spricht den Container übe
 
 2. Den Proxy einrichten.
 
-   **Nginx Proxy Manager:** neuer Proxy Host mit der Domain, Schema `http`, IP des Docker-Rechners, Port `8080`. „Cache Assets“ bleibt aus. Unter SSL ein Let's-Encrypt-Zertifikat anfordern und „Force SSL“ einschalten. Eine „Access List“ ist nicht nötig.
+   **Nginx Proxy Manager:** neuer Proxy Host mit der Domain, Schema `http`, Port `8080` und als Ziel die IP des Docker-Rechners. Läuft der Proxy Manager als Container auf demselben Server, ist das Ziel `172.17.0.1`. „Cache Assets“ bleibt aus. Unter SSL ein Let's-Encrypt-Zertifikat anfordern und „Force SSL“ einschalten. Eine „Access List“ ist nicht nötig.
 
    **nginx ohne Oberfläche:** Vorlage [docs/nginx.conf](docs/nginx.conf).
 
 Setz bei einer öffentlich erreichbaren Domain immer ein Passwort. Ohne kann **jeder, der die Adresse kennt,** mitschreiben und Spiele löschen.
+
+**Auf einem gemieteten Server** (Contabo, Hetzner und so weiter) gehört eine weitere Zeile in die `.env`:
+
+```
+BIND_ADDRESS=172.17.0.1
+```
+
+Docker öffnet Ports sonst für das ganze Internet, auch an einer Firewall wie `ufw` vorbei. Mit der Zeile kommt nur noch der Proxy auf demselben Server heran. Läuft nginx dort ohne Docker, gilt in der Vorlage ebenfalls `172.17.0.1` statt `127.0.0.1`. Zu Hause bleibt der Eintrag leer.
 
 Mit dem gültigen Zertifikat der Domain entfällt die Safari-Warnung bei der Kamera, und das iPad bleibt von selbst wach.
 
