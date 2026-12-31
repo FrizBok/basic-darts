@@ -1,4 +1,5 @@
-import { checkoutLine, dartName, el, gameName, live, markSymbol, num, stayAwake } from './common.js';
+import { checkoutBar, dartCards, layout, steps, targetBoard } from './checkout.js';
+import { dartName, el, gameName, live, markSymbol, num, stayAwake } from './common.js';
 
 const root = document.querySelector('main'), call = document.querySelector('.call');
 let before = null, callTimer;
@@ -7,15 +8,23 @@ const slots = (m) => el('ol', { class: 'slots' }, [0, 1, 2].map((i) =>
   el('li', { class: m.visit[i] ? 'thrown' : '' }, m.visit[i] ? dartName(m.visit[i]) : '')));
 const legs = (m, p) => m.config.legs > 1 && el('p', { class: 'legs', 'aria-label': `${p.legs} Legs` }, Array.from({ length: m.config.legs }, (_, l) => el('i', { class: l < p.legs ? 'won' : '' })));
 const facts = (p) => el('p', { class: 'facts' }, `Average ${num(p.average)}${p.lastVisit ? `, zuletzt ${p.lastVisit.bust ? 'überworfen' : p.lastVisit.score}` : ''}`);
-const panel = (m, p, on) => el('section', { class: `player ${on ? 'on' : ''}` },
-  el('header', {}, el('h2', {}, p.name), legs(m, p)),
-  el('p', { class: 'rest' }, String(p.remaining)), checkoutLine(p), on && !m.finished ? slots(m) : el('p', { class: 'slots' }), facts(p));
+const panel = (m, p, on, ...parts) => el('section', { class: `player ${on ? 'on' : ''}` },
+  el('header', {}, el('h2', {}, p.name), legs(m, p)), el('p', { class: 'rest' }, String(p.remaining)), parts);
+const lineUp = (m) => el('ol', { class: 'line-up' }, m.players.map((p, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, p.name), legs(m, p), el('strong', {}, String(p.remaining)))));
 
 function x01(m) {
-  if (m.players.length < 3) return el('div', { class: 'boards', style: `--n:${m.players.length}` }, m.players.map((p, i) => panel(m, p, i === m.current)));
-  // Ab drei Spielern: wer wirft groß, alle anderen als ruhige Liste in fester Reihenfolge.
-  return el('div', { class: 'boards crowd' }, panel(m, m.players[m.current], true),
-    el('ol', { class: 'line-up' }, m.players.map((p, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, p.name), legs(m, p), el('strong', {}, String(p.remaining))))));
+  const p = m.players[m.current], way = m.finished ? null : p.checkout;
+  const views = {
+    // Links der Werfer, rechts das Board mit den leuchtenden Zielen, darunter alle Spieler.
+    board: () => el('div', { class: 'l-board' }, panel(m, p, true, slots(m), facts(p)),
+      el('div', { class: 'side' }, way && el('div', { class: 'aim-box' }, targetBoard(way), steps(way)), lineUp(m))),
+    // Spieler nebeneinander, unten über die ganze Breite nur der Checkout.
+    leiste: () => el('div', { class: 'l-bar' }, el('div', { class: 'boards', style: `--n:${m.players.length}` },
+      m.players.map((q, i) => panel(m, q, i === m.current, i === m.current ? slots(m) : el('p', { class: 'slots' })))), way ? checkoutBar(way) : el('div', { class: 'out-bar' }, facts(p))),
+    // Werfer groß mit drei Dart-Karten, daneben die Liste.
+    karten: () => el('div', { class: 'l-cards' }, panel(m, p, true, dartCards(m.visit, way), facts(p)), lineUp(m)),
+  };
+  return views[layout()]();
 }
 function cricket(m) {
   return el('table', { class: 'chalk' },

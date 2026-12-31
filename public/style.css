@@ -2,12 +2,14 @@
 @font-face { font-family: "Sofia Sans Extra Condensed"; src: url(/fonts/sofia-sans-extra-condensed-latin-wght-normal.woff2) format("woff2"); font-weight: 1 1000; font-display: swap; }
 
 /* Fünf Töne je Grundfarbe: ground kräftig, deep dunkel, pale hell, ink Schrift auf hell, on Schrift auf ground */
+/* signal gehört allein dem Checkout */
+:root { --signal: #ffd84a; --on-signal: #241a00; }
 :root, [data-color=rot] { --ground: #a3151f; --deep: #6b0c14; --pale: #ffe9e6; --ink: #4a060c; --on: #fff; }
 [data-color=blau] { --ground: #1546a0; --deep: #0b2a66; --pale: #e4edff; --ink: #081f4d; --on: #fff; }
 [data-color=gruen] { --ground: #0e6a3b; --deep: #074225; --pale: #e0f5e7; --ink: #04301a; --on: #fff; }
 [data-color=lila] { --ground: #5b2a9b; --deep: #381667; --pale: #efe6ff; --ink: #29104d; --on: #fff; }
 [data-color=orange] { --ground: #c04c08; --deep: #7c2e02; --pale: #ffecdf; --ink: #521e00; --on: #fff; }
-[data-color=gold] { --ground: #d9a81e; --deep: #5e4500; --pale: #fff5d6; --ink: #3a2a00; --on: #2b1f00; }
+[data-color=gold] { --ground: #d9a81e; --deep: #5e4500; --pale: #fff5d6; --ink: #3a2a00; --on: #2b1f00; --signal: #a3151f; --on-signal: #fff; }
 
 
 /* Rollen: Alles unterhalb benutzt nur diese Werte. strong = einzige volle Fläche (wer dran ist, Hauptknopf). */
@@ -70,6 +72,7 @@ input::placeholder { color: inherit; opacity: .5; }
 /* Spielen auf dem iPhone: Zahl, Tasten, zwei Knöpfe */
 .control.playing main { padding: 0 0 env(safe-area-inset-bottom); height: 100dvh; min-height: 540px; }
 .pad { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; min-height: 0; }
+.pad:has(> .out-bar) { grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; }
 .bar { position: relative; display: flex; justify-content: space-between; align-items: center; padding: calc(env(safe-area-inset-top) + 2px) 20px 0; background: var(--strong); color: var(--on-strong); min-height: 46px; font-size: .95rem; }
 .bar .fold { border: 0; margin: 0; }
 .bar summary { min-height: 44px; font-weight: 700; }
@@ -224,3 +227,54 @@ video { width: 100%; }
 .stay { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; }
 .stay input { width: 26px; height: 26px; min-height: 0; accent-color: var(--ground); }
 @media (prefers-reduced-motion: reduce) { .call.show { animation: none; opacity: 1; } }
+
+/* Checkout, Darstellungen */
+.steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .9em; font-weight: 500; }
+.steps .next { font-weight: 800; }
+.target-board { display: block; width: 100%; overflow: visible; }
+.seg { stroke: color-mix(in srgb, currentColor 30%, transparent); stroke-width: 1; fill: transparent; }
+.seg.a { fill: color-mix(in srgb, currentColor 16%, transparent); }
+.seg.next { fill: var(--signal); stroke: var(--on-signal); stroke-width: 3; }
+.seg.later { fill: color-mix(in srgb, var(--signal) 45%, transparent); stroke: var(--signal); stroke-width: 5; }
+.target-number { font: 800 30px "Sofia Sans Extra Condensed", sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: central; }
+.out-bar { display: flex; align-items: center; justify-content: center; gap: 1em; }
+.out-bar.has { background: var(--signal); color: var(--on-signal); }
+.out-bar .steps { flex-wrap: nowrap; white-space: nowrap; font-weight: 700; gap: 0; }
+.out-bar .steps li + li::before { content: ""; display: inline-block; width: .42em; height: .42em; border: solid currentColor; border-width: .1em .1em 0 0; transform: rotate(45deg); margin: 0 .6em .12em .45em; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cards li { border-radius: 10px; display: grid; align-content: center; justify-items: center; line-height: 1; border: 2px solid color-mix(in srgb, currentColor 22%, transparent); }
+.cards strong { font-family: "Sofia Sans Extra Condensed", sans-serif; font-weight: 800; }
+.cards .thrown { background: color-mix(in srgb, currentColor 12%, transparent); border-color: transparent; }
+.cards .aim { border: 3px solid var(--signal); }
+.cards .aim.next { background: var(--signal); color: var(--on-signal); }
+
+/* iPhone */
+.pad .turn { min-height: 146px; }
+.pad .t-board { min-height: 216px; display: grid; grid-template-columns: 1fr 168px; gap: 16px; align-items: center; }
+.t-board .turn-score { font-size: 6.4rem; margin: 6px 0 4px; }
+.t-board .aim-box { display: grid; gap: 6px; font-size: .95rem; line-height: 1.25; }
+.pad > .out-bar { min-height: 50px; font-size: 1.25rem; padding: 0 12px; }
+.pad > .out-bar span { font-size: 1rem; }
+.pad .cards li { height: 68px; gap: 2px; }
+.pad .cards strong { font-size: 2rem; }
+.pad .cards small { font-size: .9rem; font-weight: 600; }
+
+/* iPad */
+.l-board { height: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.side { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; padding: 4vh 3vw; }
+.side:not(:has(.aim-box)) { grid-template-rows: 1fr; align-content: center; }
+.side .line-up { padding: 0; }
+.side:has(.aim-box) .line-up li { font-size: min(3.8vh, 1.8rem); padding: .5vh 0; }
+.side:has(.aim-box) .line-up strong { font-size: min(5.4vh, 2.8rem); }
+.side .aim-box { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 1.6vh; font-size: min(3.6vh, 1.8rem); padding-bottom: 2.5vh; }
+.side .target-board { height: 100%; width: auto; max-width: 100%; }
+.l-bar { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) 17vh; }
+.l-bar > .out-bar { font-size: min(7.4vh, 5vw); }
+.l-bar > .out-bar span { font-size: .5em; font-weight: 600; }
+.l-bar .facts { font-size: 1.4rem; margin: 0; }
+.l-cards { height: 100%; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.player { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.player .cards { width: min(100%, 620px); justify-self: center; gap: 16px; }
+.player .cards li { height: min(23cqw, 20cqh); border-radius: 16px; gap: .8vh; }
+.player .cards strong { font-size: min(13cqw, 11cqh); }
+.player .cards small { font-size: min(4.6cqw, 3.8cqh); font-weight: 600; }
