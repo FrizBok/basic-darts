@@ -1,10 +1,12 @@
-import { act, boardList, chooseBoard, COLORS, confirmButton, current, el, fold, gameName, live, num, play, stayAwake, svg, toast } from './common.js';
+import { act, boardList, chooseBoard, COLORS, confirmButton, current, el, fold, gameName, LEVELS, live, num, play, stayAwake, svg, toast } from './common.js';
 import { pad } from './pad.js';
+import { compare, leaders } from './leaders.js';
+import { SOUNDS } from './voice.js';
 import { hitMap } from './board.js';
 
 const view = document.querySelector('main'), nav = document.querySelector('nav');
-let tab = 'spiel', stats = null, chosen = null;
-const setup = { type: 'x01', players: null, start: 501, out: 'double', in: 'single', mode: 'standard', legs: 1, ...JSON.parse(localStorage.setup ?? '{}') };
+let tab = 'spiel', stats = null, chosen = null, sight = 'spieler';
+const setup = { type: 'x01', players: null, start: 501, out: 'double', in: 'single', mode: 'standard', legs: 1, level: 'mittel', rounds: 10, ...JSON.parse(localStorage.setup ?? '{}') };
 
 // Tablets fragen einmal, ob sie Anzeige oder Eingabe sein sollen.
 if (!localStorage.role && Math.min(innerWidth, innerHeight) >= 700) tab = 'geraet';
@@ -19,7 +21,7 @@ const draw = () => {
   document.body.classList.toggle('playing', Boolean(playing));
   nav.replaceChildren(...[['spiel', 'Spiel'], ['spieler', 'Spieler'], ['statistik', 'Statistik'], ['mehr', 'Mehr']].map(([id, label]) =>
     el('button', { type: 'button', 'aria-current': (tab === 'board' ? 'spiel' : tab) === id ? 'page' : null, onclick: () => go(id) }, label)));
-  view.replaceChildren(...[{ spiel: () => (state.match ? pad(state, draw, [state.boards.length > 1 && ['Board wechseln', () => go('board')], ['Statistik', () => go('statistik')], ['Farbe und Geräte', () => go('mehr')]].filter(Boolean)) : newGame(state)), spieler, statistik, mehr, geraet, board }[tab](state)].flat());
+  view.replaceChildren(...[{ spiel: () => (state.match ? pad(state, draw, [state.boards.length > 1 && ['Board wechseln', () => go('board')], ['Statistik', () => go('statistik')], ['Einstellungen', () => go('mehr')]].filter(Boolean)) : newGame(state)), spieler, statistik, mehr, geraet, board }[tab](state)].flat());
 };
 
 const choice = (label, key, options) => el('fieldset', { class: 'choice' }, el('legend', {}, label),
@@ -36,11 +38,12 @@ function newGame(state) {
   setup.players = [...new Set(setup.players ?? state.players.slice(0, 2).map((p) => p.id))].filter((id) => known.has(id));
   const busy = new Set(state.boards.flatMap((b) => b.taken));
   setup.players = setup.players.filter((id) => !busy.has(id));
-  const x01 = setup.type === 'x01';
+  const x01 = setup.type === 'x01', training = setup.type === 'checkout';
   return [
     el('div', { class: 'title' }, el('h1', {}, 'Neues Spiel'),
       state.boards.length > 1 && el('button', { type: 'button', class: 'plain', onclick: () => go('board') }, state.board.name)),
-    choice('Spielart', 'type', [['x01', 'X01'], ['cricket', 'Cricket']]),
+    choice('Spielart', 'type', [['x01', 'X01'], ['cricket', 'Cricket'], ['checkout', 'Checkout-Training']]),
+    training && el('p', {}, 'Ihr bekommt jede Runde einen Rest und habt drei Darts, um ihn auszumachen.'),
     el('fieldset', { class: 'choice' }, el('legend', {}, 'Wer spielt?'),
       el('div', { class: 'people' }, state.players.map((p) => {
         const at = setup.players.indexOf(p.id);
@@ -53,11 +56,13 @@ function newGame(state) {
       x01 && choice('Startpunkte', 'start', [101, 301, 501, 701].map((v) => [v, String(v)])),
       x01 && choice('Ende', 'out', [['double', 'Double'], ['single', 'Single'], ['master', 'Master']]),
       x01 && choice('Anfang', 'in', [['single', 'Single'], ['double', 'Double']]),
-      !x01 && choice('Punkte', 'mode', [['standard', 'Für mich'], ['cutthroat', 'Gegen die anderen']]),
-      choice('Legs zum Sieg', 'legs', [1, 2, 3, 4, 5].map((v) => [v, String(v)]))),
+      training && choice('Stufe', 'level', Object.entries(LEVELS)),
+      training && choice('Runden', 'rounds', [5, 10, 20].map((v) => [v, String(v)])),
+      !x01 && !training && choice('Punkte', 'mode', [['standard', 'Für mich'], ['cutthroat', 'Gegen die anderen']]),
+      !training && choice('Legs zum Sieg', 'legs', [1, 2, 3, 4, 5].map((v) => [v, String(v)]))),
     el('button', { type: 'button', class: 'main', disabled: !setup.players.length, onclick: () => {
-      const { type, players, start, out, legs, mode } = setup;
-      play('', { type, players, config: x01 ? { start, out, in: setup.in, legs } : { mode, legs } });
+      const { type, players, start, out, legs, mode, level, rounds } = setup;
+      play('', { type, players, config: x01 ? { start, out, in: setup.in, legs } : training ? { level, rounds } : { mode, legs } });
       scrollTo(0, 0);
     } }, 'Spiel starten'),
   ].filter(Boolean);
@@ -88,11 +93,14 @@ async function loadStats() {
 function statistik() {
   if (!stats) return [el('h1', {}, 'Statistik'), el('p', {}, 'Wird geladen.')];
   if (!stats.players.length) return [el('h1', {}, 'Statistik'), el('p', {}, 'Lege Spieler an und spiel ein Match, dann stehen hier Werte.')];
+  const head = [el('h1', {}, 'Statistik'), stats.players.length > 1 && el('div', { class: 'options' }, [['spieler', 'Spieler'], ['beste', 'Bestenliste'], ['vergleich', 'Vergleich']].map(([id, label]) =>
+    el('button', { type: 'button', 'aria-pressed': String(sight === id), onclick: () => { sight = id; draw(); } }, label)))].filter(Boolean);
+  if (stats.players.length > 1 && sight !== 'spieler') return [...head, sight === 'beste' ? leaders(stats, draw) : compare(stats, draw)];
   const p = stats.players.find((q) => q.id === chosen) ?? stats.players[0], s = p.stats;
   const row = (label, value) => el('div', {}, el('dt', {}, label), el('dd', {}, value ?? '–'));
   const thrown = Object.values(s.hits).some((h) => Object.values(h).some(Boolean));
   return [
-    el('h1', {}, 'Statistik'),
+    ...head,
     el('div', { class: 'options who' }, stats.players.map((q) => el('button', { type: 'button', 'aria-pressed': String(q === p), onclick: () => { chosen = q.id; draw(); } }, q.name))),
     !s.matches ? el('p', {}, `${p.name} hat noch kein Spiel gemacht.`) : el('div', { class: 'sheet' },
       el('dl', { class: 'figures lead' }, row('3-Dart-Average', num(s.x01.average)), row('Siege', `${s.wins} von ${s.decided}`), row('Doppelquote', s.x01.checkoutRate === null ? '–' : `${num(s.x01.checkoutRate)} %`)),
@@ -101,9 +109,10 @@ function statistik() {
       fold('x01', 'Alle X01-Werte', el('dl', { class: 'figures' }, row('Erste 9 Darts', num(s.x01.first9)), row('Höchste Aufnahme', s.x01.highestVisit), row('Höchster Checkout', s.x01.highestCheckout),
         row('Bestes Leg', s.x01.bestLeg && `${s.x01.bestLeg} Darts`), row('180er', String(s.x01.s180)), row('140 und mehr', String(s.x01.s140)), row('100 und mehr', String(s.x01.s100)), row('60 und mehr', String(s.x01.s60)))),
       fold('cricket', 'Cricket-Werte', el('dl', { class: 'figures' }, row('Treffer pro Runde', num(s.cricket.mpr, 2)), row('Beste Runde', s.cricket.bestVisit && `${s.cricket.bestVisit} Treffer`)))),
+    s.training.tries > 0 && fold('training', 'Checkout-Training', el('dl', { class: 'figures' }, row('Quote', `${num(s.training.rate)} %`), row('Geschafft', `${s.training.hits} von ${s.training.tries}`), row('Höchster Rest', s.training.highest))),
     fold('spiele', 'Letzte Spiele', stats.matches.length ? el('ul', { class: 'log' }, stats.matches.map((g) => el('li', {},
       el('div', {}, el('strong', {}, g.players.map((q) => q.name).join(' gegen ')),
-        el('p', {}, `${g.winner ? `${g.winner} gewinnt` : g.running ? 'Läuft gerade' : 'Abgebrochen'}, ${gameName(g)}`),
+        el('p', {}, g.type === 'checkout' ? `${gameName(g)}: ${g.players.map((q) => (g.players.length > 1 ? `${q.name} ${q.hits}` : `${q.hits} geschafft`)).join(', ')}` : `${g.winner ? `${g.winner} gewinnt` : g.running ? 'Läuft gerade' : 'Abgebrochen'}, ${gameName(g)}`),
         el('p', {}, new Date(g.startedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }))),
       !g.running && confirmButton('Löschen', 'Wirklich?', async () => { if (await act('DELETE', `/api/matches/${g.id}`)) loadStats(); })))) : el('p', {}, 'Noch keine Spiele.')),
   ].filter(Boolean);
@@ -130,17 +139,22 @@ function geraet() {
     el('button', { type: 'button', class: 'main', onclick: role('anzeige', '/anzeige') }, 'Als Punkteanzeige'),
     el('button', { type: 'button', class: 'second', onclick: role('eingabe') }, 'Zum Eingeben')];
 }
-let painting = null; // Board, dessen Farbe gerade gewählt wird, sonst das eigene
+let painting = null; // Board, das gerade eingestellt wird, sonst das eigene
 function mehr(state) {
   const find = (id) => state.boards.find((b) => b.id === id), paint = find(painting) ?? find(state.board?.id) ?? state.boards[0];
   const { host, https, url } = state.info, trusted = Boolean(url?.startsWith('https:'));
   const camera = trusted ? `${url}/kamera?board=${state.board?.id ?? ''}` : `https://${/^(localhost|127\.)/.test(location.hostname) ? 'localhost' : location.hostname || host}:${https}/kamera?board=${state.board?.id ?? ''}`;
   return [
-    el('h1', {}, 'Farbe'),
+    el('h1', {}, 'Einstellungen'),
     state.boards.length > 1 && el('div', { class: 'options' }, state.boards.map((b) => el('button', { type: 'button', 'aria-pressed': String(b === paint),
       onclick: () => { painting = b.id; draw(); } }, b.name))),
+    el('h2', {}, 'Farbe'),
     el('div', { class: 'swatches' }, Object.entries(COLORS).map(([id, label]) => el('button', { type: 'button', 'data-color': id, 'aria-pressed': String(paint.color === id),
       onclick: () => act('PATCH', `/api/boards/${paint.id}`, { color: id }) }, label))),
+    el('h2', {}, 'Ansagen auf dem iPad'),
+    el('div', {}, el('div', { class: 'options' }, Object.entries(SOUNDS).map(([id, label]) => el('button', { type: 'button', 'aria-pressed': String(paint.sound === id),
+      onclick: () => act('PATCH', `/api/boards/${paint.id}`, { sound: id }) }, label))),
+      paint.sound !== 'aus' && el('p', { class: 'note' }, 'Tippe auf dem iPad einmal auf „Ansagen einschalten“, vorher erlaubt Safari keinen Ton.')),
     el('h2', {}, 'Boards'),
     el('div', {}, el('ul', { class: 'roster' }, state.boards.map((b) => {
       const input = el('input', { value: b.name, maxlength: 20, 'aria-label': `Name von ${b.name}`, autocomplete: 'off', enterkeyhint: 'done',

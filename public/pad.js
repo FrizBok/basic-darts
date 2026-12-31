@@ -1,11 +1,11 @@
 // Punkteingabe: aktueller Spieler, drei Darts und das Tastenfeld.
 import { checkoutTiles } from './checkout.js';
-import { confirmButton, dartName, el, fold, gameName, markSymbol, placeOf, play, ranking, unfold } from './common.js';
+import { confirmButton, dartName, el, fold, gameName, markSymbol, placeOf, play, ranking, trainingResult, unfold } from './common.js';
 
 let factor = 1, fixing = false, stopped = null;
 
 export function pad(state, refresh, links = []) {
-  const m = state.match, p = m.players[m.current], x01 = m.type === 'x01';
+  const m = state.match, p = m.players[m.current], x01 = m.type !== 'cricket', training = m.type === 'checkout';
   if (m.finished) return result(m, refresh);
   stopped = null;
 
@@ -34,7 +34,8 @@ export function pad(state, refresh, links = []) {
     el('div', { class: 'turn-top' }, el('h1', {}, p.name), el('ol', { class: 'slots', 'aria-label': 'Darts dieser Aufnahme' }, slots)),
     el('p', { class: 'turn-score' }, String(x01 ? p.remaining : p.points)),
     x01 && checkoutTiles(p.checkout));
-  const others = m.players.length > 1 && el('ul', { class: 'others' }, m.players.map((o, i) => i !== m.current && el('li', {},
+  const others = training ? el('ul', { class: 'others' }, el('li', {}, `Runde ${m.leg} von ${m.config.rounds}`),
+    m.players.map((o) => el('li', {}, el('span', {}, m.players.length > 1 ? o.name : 'Geschafft'), el('strong', {}, String(o.hits))))) : m.players.length > 1 && el('ul', { class: 'others' }, m.players.map((o, i) => i !== m.current && el('li', {},
     el('span', {}, o.name), el('strong', {}, placeOf(m, i) ?? String(x01 ? o.remaining : o.points)), m.config.legs > 1 && el('small', {}, `${o.legs} Legs`))));
 
   const keys = x01
@@ -56,6 +57,7 @@ export function pad(state, refresh, links = []) {
 }
 
 function result(m, refresh) {
+  if (m.type === 'checkout') return trained(m);
   const button = (label, run, cls = 'second') => el('button', { type: 'button', class: cls, onclick: run }, label);
   const open = m.players.filter((p, i) => !m.places.includes(i)), mark = `${m.id} ${m.throws}`;
   const asking = m.canGoOn && stopped !== mark;
@@ -73,4 +75,15 @@ function result(m, refresh) {
       button('Neues Spiel wählen', () => play('/end')),
     ],
     m.canGoOn && !asking ? button('Doch weiterspielen', () => { stopped = null; refresh(); }) : button('Letzten Dart zurücknehmen', () => play('/undo')));
+}
+
+function trained(m) {
+  const button = (label, run, cls = 'second') => el('button', { type: 'button', class: cls, onclick: run }, label);
+  return el('div', { class: 'result' },
+    el('h1', {}, trainingResult(m)),
+    m.players.length > 1 && ranking(m),
+    el('p', {}, gameName(m)),
+    button('Noch einmal', () => play('/rematch'), 'main'),
+    button('Neues Spiel wählen', () => play('/end')),
+    button('Letzten Dart zurücknehmen', () => play('/undo')));
 }

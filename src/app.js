@@ -4,10 +4,11 @@ import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { applyDart, createMatch, derive, fix, goOn, next, undo } from './engine.js';
-import { playerStats } from './stats.js';
+import { duels, playerStats } from './stats.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const COLORS = ['rot', 'blau', 'gruen', 'lila', 'orange', 'gold'];
+const SOUNDS = ['aus', 'punkte', 'rest'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 
@@ -64,7 +65,7 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
     rev,
     color: base.color,
     players: base.players.filter((p) => !p.archived).map(({ id, name }) => ({ id, name })),
-    boards: base.boards.map((b) => ({ id: b.id, name: b.name, color: colorOf(b), match: view(active(b.id)) })),
+    boards: base.boards.map((b) => ({ id: b.id, name: b.name, color: colorOf(b), sound: b.sound ?? 'aus', match: view(active(b.id)) })),
     info: { version, login: Boolean(auth), url: publicUrl || null, host: publicHost || tls?.lanHost || null, http: ports.http, https: ports.https },
   });
   const publish = () => { rev += 1; const data = `data: ${JSON.stringify(snapshot())}\n\n`; for (const c of clients) c.write(data); };
@@ -101,10 +102,11 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
     'GET /api/state': () => snapshot(),
     'GET /api/stats': () => ({
       players: snapshot().players.map((p) => ({ ...p, stats: playerStats(p.id, matches) })),
+      duels: duels(matches),
       matches: matches.filter((m) => m.darts.length).slice(-15).reverse().map((m) => {
         const s = derive(m);
         return { id: m.id, type: m.type, config: m.config, startedAt: m.startedAt, running: !m.closed,
-          winner: s.winner !== null ? nameOf(m.players[s.winner]) : null, players: s.players.map((p) => ({ name: nameOf(p.id), legs: p.legs })) };
+          winner: s.winner !== null ? nameOf(m.players[s.winner]) : null, players: s.players.map((p) => ({ name: nameOf(p.id), legs: p.legs, hits: p.hits })) };
       }),
     }),
     'POST /api/players': (body) => {
@@ -132,6 +134,8 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
       const b = boardOf(id);
       const name = body.name === undefined ? b.name : checkName(body.name, id, base.boards);
       if (body.color !== undefined && !COLORS.includes(body.color)) fail(400, 'Diese Farbe gibt es nicht');
+      if (body.sound !== undefined && !SOUNDS.includes(body.sound)) fail(400, 'Diese Ansage gibt es nicht');
+      if (body.sound) b.sound = body.sound;
       b.name = name; b.color = body.color ?? colorOf(b); store.saveBase();
       return b;
     },

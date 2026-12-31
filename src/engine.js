@@ -9,6 +9,18 @@ const pick = (value, allowed, fallback, label) => {
   return value;
 };
 
+// Stufen im Checkout-Training: kleinster und größter Rest
+const LEVELS = { leicht: [2, 60], mittel: [61, 100], schwer: [101, 170] };
+function drawTargets(level, rounds) {
+  const [lo, hi] = LEVELS[level], pool = [], targets = [];
+  for (let rest = lo; rest <= hi; rest++) if (checkout(rest, 3, 'double')) pool.push(rest);
+  while (targets.length < rounds) {
+    const rest = pool[Math.floor(Math.random() * pool.length)];
+    if (rest !== targets.at(-1)) targets.push(rest);
+  }
+  return targets;
+}
+
 export function createMatch({ type, players, config = {} }) {
   if (!Array.isArray(players) || players.length < 1 || players.length > 8) throw new Error('Wähle 1 bis 8 Spieler');
   if (new Set(players).size !== players.length) throw new Error('Jeder Spieler darf nur einmal mitspielen');
@@ -23,6 +35,9 @@ export function createMatch({ type, players, config = {} }) {
     };
   } else if (type === 'cricket') {
     clean = { mode: pick(config.mode, ['standard', 'cutthroat'], 'standard', 'Variante'), legs };
+  } else if (type === 'checkout') {
+    const level = pick(config.level, Object.keys(LEVELS), 'mittel', 'Stufe'), rounds = pick(config.rounds, [5, 10, 20], 10, 'Runden');
+    clean = { level, rounds, targets: drawTargets(level, rounds) };
   } else throw new Error('Unbekannte Spielart');
   return { type, config: clean, players: [...players], darts: [] };
 }
@@ -70,7 +85,49 @@ export function fix(match, dart) {
 const value = (d) => d.n * d.m;
 const closes = (d, out) => out === 'single' ? d.m > 0 : out === 'double' ? d.m === 2 : d.m >= 2;
 
+/** Checkout-Training: je Runde ein vorgegebener Rest, eine Aufnahme pro Spieler, Double out. */
+function deriveTraining({ type, config, players: ids, darts }) {
+  const players = ids.map((id) => ({ id, legs: 0, darts: 0, hits: 0, hitDarts: 0, tries: 0, average: null }));
+  const log = [];
+  let turn = 0, visit;
+  const total = config.rounds * players.length, round = () => Math.min(Math.floor(turn / players.length), config.rounds - 1);
+  const openVisit = () => {
+    const before = config.targets[round()];
+    visit = { player: turn % players.length, leg: round() + 1, darts: [], score: 0, bust: false, won: false, before };
+  };
+  openVisit();
+  for (const d of darts) {
+    if (turn >= total) break;
+    const p = players[visit.player];
+    visit.darts.push(d);
+    p.darts += 1;
+    const rest = visit.before - visit.score - value(d);
+    if (rest < 0 || rest === 1 || (rest === 0 && !closes(d, 'double'))) visit.bust = true;
+    else { visit.score += value(d); visit.won = rest === 0; }
+    if (!visit.won && !visit.bust && visit.darts.length < 3) continue;
+    p.tries += 1;
+    if (visit.won) { p.hits += 1; p.hitDarts += visit.darts.length; }
+    p.lastVisit = visit;
+    log.push(visit);
+    turn += 1;
+    openVisit();
+  }
+  const finished = turn >= total, current = finished ? log.at(-1).player : visit.player;
+  // Bei gleich vielen Treffern liegt vorn, wer dafür weniger Darts gebraucht hat.
+  const order = (a, b) => players[b].hits - players[a].hits || players[a].hitDarts - players[b].hitDarts;
+  const places = finished ? players.map((p, i) => i).sort(order) : [];
+  const winner = finished && (places.length === 1 || order(places[0], places[1]) < 0) ? places[0] : null;
+  players.forEach((p, i) => {
+    const on = i === current && !finished;
+    p.remaining = on ? visit.before - visit.score : config.targets[round()];
+    p.checkout = on ? checkout(p.remaining, 3 - visit.darts.length, 'double') ?? null : null;
+  });
+  return { type, config, players, log, leg: round() + 1, finished, places, canGoOn: false, winner, current,
+    visit: finished ? [] : visit.darts, visitScore: finished ? 0 : visit.score };
+}
+
 export function derive(match) {
+  if (match.type === 'checkout') return deriveTraining(match);
   const { type, config } = match;
   const x01 = type === 'x01';
   const players = match.players.map((id) => ({ id, legs: 0, darts: 0, scored: 0 }));

@@ -1,5 +1,6 @@
 import { checkoutTiles } from './checkout.js';
-import { boardList, chooseBoard, dartName, el, gameName, live, markSymbol, num, placeOf, ranking, stayAwake } from './common.js';
+import { boardList, chooseBoard, dartName, el, gameName, live, markSymbol, num, placeOf, ranking, stayAwake, toast, trainingResult } from './common.js';
+import { canSpeak, hush, phrase, speak } from './voice.js';
 
 const root = document.querySelector('main'), call = document.querySelector('.call');
 let before = null, callTimer, choosing = false;
@@ -19,6 +20,14 @@ function x01(m) {
   // Ab drei Spielern: wer wirft groß, alle zusammen als ruhige Liste in fester Reihenfolge.
   return el('div', { class: 'boards crowd' }, panel(m, m.players[m.current], true),
     el('ol', { class: 'line-up' }, m.players.map((p, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, p.name), legs(m, p), el('strong', { class: placeOf(m, i) ? 'placed' : '' }, placeOf(m, i) ?? String(p.remaining))))));
+}
+function training(m) {
+  const p = m.players[m.current];
+  return el('div', { class: 'boards crowd' },
+    el('section', { class: 'player on' }, el('header', {}, el('h2', {}, p.name)), el('p', { class: 'rest' }, String(p.remaining)), checkoutTiles(p.checkout), slots(m)),
+    el('div', { class: 'line-up' }, el('p', { class: 'round' }, `Runde ${m.leg} von ${m.config.rounds}`),
+      el('p', {}, 'Geschafft'),
+      el('ol', {}, m.players.map((o, i) => el('li', { class: i === m.current ? 'on' : '' }, el('span', {}, o.name), el('strong', {}, String(o.hits)))))));
 }
 function cricket(m) {
   return el('table', { class: 'chalk' },
@@ -43,19 +52,29 @@ async function idle(state) {
 
 function shout(text, small) {
   clearTimeout(callTimer);
-  call.replaceChildren(el('strong', {}, text), small && el('span', {}, small) || '');
+  call.replaceChildren(el('strong', { class: text.length > 4 ? 'long' : '' }, text), small && el('span', {}, small) || '');
   call.classList.remove('show'); void call.offsetWidth; call.classList.add('show');
   callTimer = setTimeout(() => call.classList.remove('show'), 1900);
 }
 function announce(m, old) {
-  if (!old || old.id !== m.id || old.finished || m.throws <= old.throws) { call.classList.remove('show'); return; }
+  if (!old || old.id !== m.id || old.finished || m.finished || m.throws <= old.throws) { call.classList.remove('show'); return; }
   const v = m.last;
-  if (!v || m.finished || m.visit.length || m.leg !== old.leg && !v.won) return;
+  if (!v || m.finished || m.visit.length || m.leg !== old.leg && !v.won && m.type !== 'checkout') return;
   const name = m.players[v.player].name;
+  if (m.type === 'checkout') { if (v.won) shout('Geschafft', name); return; }
   if (v.won) shout('Leg', name);
   else if (v.bust) shout('Überworfen', name);
   else if (m.type === 'x01' && v.score >= 100) shout(String(v.score), name);
 }
+
+// Safari spricht erst, nachdem jemand das iPad einmal berührt hat. Das gilt nach jedem Laden neu.
+const mute = document.querySelector('.sound-tag');
+let unlocked = false;
+mute.addEventListener('click', () => {
+  if (!canSpeak()) { toast('Dieses Gerät kann keine Ansagen sprechen'); return; }
+  unlocked = true; mute.hidden = true;
+  speak('Ansagen sind an');
+});
 
 // Nur bei mehreren Boards: kleiner Name in der Ecke, antippen zum Wechseln.
 const tag = document.querySelector('.board-tag');
@@ -71,13 +90,19 @@ function draw(state) {
     return;
   }
   if (!m) { idle(state); return; }
-  root.replaceChildren(m.type === 'x01' ? x01(m) : cricket(m),
-    m.finished ? el('div', { class: 'winner' }, m.places.length > 1 ? ranking(m) : [el('h1', {}, m.players[m.winner].name), el('p', {}, 'gewinnt das Spiel')]) : '');
+  root.replaceChildren({ x01, cricket, checkout: training }[m.type](m),
+    m.finished ? el('div', { class: 'winner' }, m.type === 'checkout' ? [el('h1', { class: 'long' }, trainingResult(m)), m.players.length > 1 && ranking(m)] : m.places.length > 1 ? ranking(m) : [el('h1', {}, m.players[m.winner].name), el('p', {}, 'gewinnt das Spiel')]) : '');
 }
 live((state) => {
   const old = before?.match;
   before = state;
+  const sound = state.board?.sound ?? 'aus';
+  mute.hidden = unlocked || sound === 'aus';
   draw(state);
-  if (state.match && !choosing) announce(state.match, old); else call.classList.remove('show');
+  if (state.match && !choosing) {
+    announce(state.match, old);
+    const text = unlocked && phrase(state.match, old, sound);
+    if (text) speak(text); else if (sound === 'aus' || (old && state.match.throws < old.throws)) hush();
+  } else call.classList.remove('show');
 });
 stayAwake();

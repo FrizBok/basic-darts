@@ -25,6 +25,9 @@ Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Safari-L
 
 - **X01:** 101, 301, 501, 701 mit Single, Double oder Master out, Single oder Double in, Legs, Checkout als einzelne Kacheln unter der Punktzahl
 - **Cricket:** Standard und Cut-throat, mit Legs
+- **Checkout-Training:** Jede Runde ein vorgegebener Rest (leicht bis 60, mittel bis 100, schwer bis 170), drei Darts zum Ausmachen, allein oder zu mehreren
+- **Ansagen:** Das iPad spricht Punkte und auf Wunsch den Rest, pro Board unter „Mehr“ einstellbar. Nach jedem Laden der Anzeige einmal „Ansagen einschalten“ antippen, vorher erlaubt Safari keinen Ton
+- **Bestenliste und Vergleich:** Siege, Average, 180er, höchster Checkout, bestes Leg, Trainingsquote und direkter Vergleich zweier Spieler
 - Mehrere Boards mit eigenen Spielen gleichzeitig, jedes iPad zeigt sein Board
 - Ist einer fertig, könnt ihr wählen: Die übrigen spielen um die weiteren Plätze weiter, oder ihr hört auf. Sieg und gewonnenes Leg zählen nur für Platz 1
 - 1 bis 8 Spieler je Spiel, Zurück, Korrigieren des letzten Darts (im Menü), Revanche

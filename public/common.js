@@ -13,7 +13,9 @@ export const svg = (tag, props, ...children) => el(tag, { ...props, svg: true },
 export const num = (v, digits = 1) => (v === null || v === undefined ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits }));
 export const dartName = (d) => !d ? '' : d.m === 0 ? '0' : d.n === 25 ? (d.m === 2 ? 'Bull' : '25') : `${['', 'D', 'T'][d.m - 1]}${d.n}`;
 export const COLORS = { rot: 'Rot', blau: 'Blau', gruen: 'Grün', lila: 'Lila', orange: 'Orange', gold: 'Gold' };
+export const LEVELS = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
 export function gameName({ type, config }) {
+  if (type === 'checkout') return `Training ${LEVELS[config.level]}, ${config.rounds} Runden`;
   const legs = config.legs > 1 ? `, ${config.legs} Legs zum Sieg` : '';
   return type === 'x01' ? `${config.start} ${{ single: 'Single', double: 'Double', master: 'Master' }[config.out]} out${legs}`
     : `Cricket${config.mode === 'cutthroat' ? ' Cut-throat' : ''}${legs}`;
@@ -33,10 +35,10 @@ function build() {
   const { rev, boards, ...rest } = raw;
   if (boards.length === 1) localStorage.board = boards[0].id;
   const own = boards.find((b) => b.id === localStorage.board) ?? null;
-  return { ...rest, color: own?.color ?? rest.color, board: own && { id: own.id, name: own.name }, match: own?.match ?? null,
-    boards: boards.map(({ id, name, color, match }) => {
+  return { ...rest, color: own?.color ?? rest.color, board: own && { id: own.id, name: own.name, sound: own.sound }, match: own?.match ?? null,
+    boards: boards.map(({ id, name, color, sound, match }) => {
       const busy = match && !match.finished ? match.players.filter((p, i) => !match.places.includes(i)) : null;
-      return { id, name, color, playing: busy?.map((p) => p.name) ?? null, taken: busy?.map((p) => p.id) ?? [] };
+      return { id, name, color, sound, playing: busy?.map((p) => p.name) ?? null, taken: busy?.map((p) => p.id) ?? [] };
     }) };
 }
 function refresh() {
@@ -136,12 +138,14 @@ export function confirmButton(label, sure, run, cls = 'plain') {
   } }, label);
   return b;
 }
+export const trainingResult = (m) => (m.players.length === 1 ? `${m.players[0].hits} von ${m.config.rounds} geschafft`
+  : m.winner === null ? 'Unentschieden' : `${m.players[m.winner].name} gewinnt`);
 /** Platz eines Spielers, der schon fertig ist, sonst null */
 export const placeOf = (m, i) => (m.places.includes(i) ? `${m.places.indexOf(i) + 1}. Platz` : null);
 /** Bisherige Rangliste. Ist nur noch einer übrig, steht auch sein Platz fest. */
 export const ranking = (m) => {
   const open = m.players.map((p, i) => i).filter((i) => !m.places.includes(i));
-  return el('ol', { class: 'ranking' }, [...m.places, ...(open.length === 1 ? open : [])].map((i, k) => el('li', {}, el('span', {}, `${k + 1}.`), m.players[i].name)));
+  return el('ol', { class: 'ranking' }, [...m.places, ...(open.length === 1 ? open : [])].map((i, k) => el('li', {}, el('span', {}, `${k + 1}.`), m.players[i].name, m.type === 'checkout' && el('small', {}, `${m.players[i].hits} von ${m.config.rounds}`))));
 };
 export function markSymbol(count) {
   const g = svg('svg', { viewBox: '0 0 40 40', class: 'mark', 'aria-hidden': 'true' });

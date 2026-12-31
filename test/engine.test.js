@@ -228,3 +228,48 @@ test('Cricket weiterspielen: nur die übrigen zählen, wer schon alles zu hat, b
   assert.deepEqual(s.places, [0, 1, 2]);
   assert.equal(s.players[2].points, 0, 'alle anderen haben zu');
 });
+
+const training = (targets, players = ['a']) => {
+  const m = createMatch({ type: 'checkout', players, config: { level: 'leicht', rounds: 5 } });
+  targets.forEach((t, i) => { m.config.targets[i] = t; });
+  return m;
+};
+
+test('Training: Vorgaben passen zur Stufe und sind immer mit drei Darts zu schaffen', () => {
+  for (const [level, lo, hi] of [['leicht', 2, 60], ['mittel', 61, 100], ['schwer', 101, 170]]) {
+    const m = createMatch({ type: 'checkout', players: ['a'], config: { level, rounds: 20 } });
+    assert.equal(m.config.targets.length, 20);
+    for (const t of m.config.targets) { assert.ok(t >= lo && t <= hi, `${level}: ${t}`); assert.ok(checkout(t, 3, 'double')); }
+  }
+  assert.throws(() => createMatch({ type: 'checkout', players: ['a'], config: { level: 'profi' } }));
+});
+
+test('Training: Doppel trifft, Überwerfen und drei Darts daneben beenden die Runde', () => {
+  const m = training([40, 32, 50, 20, 10]);
+  let s = play(m, S(20));
+  assert.equal(s.players[0].remaining, 20);
+  s = play(m, D(10));
+  assert.equal(s.players[0].hits, 1); assert.equal(s.leg, 2); assert.equal(s.players[0].remaining, 32);
+  s = play(m, S(20), S(20));
+  assert.equal(s.last ?? s.log.at(-1).bust, true); assert.equal(s.players[0].remaining, 50);
+  next(m); s = derive(m);
+  assert.equal(s.leg, 4);
+  s = play(m, S(20)); assert.equal(s.leg, 5, 'Null ohne Doppel zählt nicht');
+  s = play(m, D(5));
+  assert.equal(s.finished, true); assert.equal(s.players[0].hits, 2); assert.equal(s.canGoOn, false);
+  undo(m); assert.equal(derive(m).finished, false);
+});
+
+test('Training zu mehreren: gleiche Vorgabe je Runde, meiste Treffer gewinnen, sonst weniger Darts', () => {
+  const m = training([40, 40, 40, 40, 40], ['a', 'b']);
+  play(m, X, D(20));
+  assert.equal(derive(m).players[1].remaining, 40);
+  play(m, D(20));
+  while (!derive(m).finished) next(m);
+  const s = derive(m);
+  assert.deepEqual(s.players.map((p) => p.hits), [1, 1]);
+  assert.equal(s.winner, 1); assert.deepEqual(s.places, [1, 0]);
+  const tie = training([40, 40, 40, 40, 40], ['a', 'b']);
+  while (!derive(tie).finished) next(tie);
+  assert.equal(derive(tie).winner, null);
+});

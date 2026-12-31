@@ -221,3 +221,22 @@ test('Jedes Board hat seine eigene Farbe, die alte gemeinsame Farbe bleibt als V
   t.after(() => again.close());
   assert.deepEqual(again.snapshot().boards.map((b) => [b.name, b.color]), [['Board 1', 'blau'], ['Keller', 'gold']]);
 });
+
+test('Ansagen lassen sich pro Board einstellen, Training und Vergleich kommen über die API', async (t) => {
+  const { call } = await boot(t);
+  const [a, b] = await setup(call);
+  await call('POST', '/api/boards', {});
+  assert.equal((await call('PATCH', '/api/boards/2', { sound: 'laut' })).status, 400);
+  assert.equal((await call('PATCH', '/api/boards/2', { sound: 'rest' })).status, 200);
+  assert.deepEqual((await call('GET', '/api/state')).body.boards.map((x) => x.sound), ['aus', 'rest']);
+  await call('POST', '/api/boards/1/match/dart', { n: 17, m: 3 });
+  await call('POST', '/api/boards/1/match/dart', { n: 25, m: 2 });
+  assert.deepEqual((await call('GET', '/api/stats')).body.duels, { [[a, b].sort().join(' ')]: a < b ? [1, 0] : [0, 1] });
+  await call('POST', '/api/boards/1/match/end');
+  await call('POST', '/api/boards/1/match', { type: 'checkout', players: [a], config: { level: 'leicht', rounds: 5 } });
+  for (let i = 0; i < 5; i++) await call('POST', '/api/boards/1/match/next');
+  const m = (await call('GET', '/api/state')).body.boards[0].match;
+  assert.equal(m.finished, true);
+  assert.equal((await call('GET', '/api/stats')).body.matches[0].players[0].hits, 0);
+  assert.equal((await call('POST', '/api/boards/1/match/rematch')).status, 200);
+});

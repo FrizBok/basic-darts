@@ -260,3 +260,30 @@ video { width: 100%; }
 .rest.placed { font-size: min(26cqw, 40cqh); }
 .line-up .placed { font-size: min(5.5vh, 2.8rem); }
 .chalk thead small { display: block; font-size: min(3.4vh, 1.6rem); }
+
+/* Bestenliste und Vergleich */
+.options.three { display: grid; grid-template-columns: repeat(3, 1fr); }
+.leaders li { display: flex; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 1.2rem; }
+.leaders span { flex: 1; overflow-wrap: anywhere; }
+.leaders strong, .leaders b, .score strong, .duel td { font-family: "Sofia Sans Extra Condensed", "Sofia Sans", sans-serif; line-height: 1; }
+.leaders strong { font-size: 2rem; }
+.leaders li:first-child { font-weight: 700; }
+.leaders li:first-child strong { font-size: 3rem; }
+.versus { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+select { font: inherit; font-weight: 700; color: var(--on-strong); background: var(--strong); border: 0; border-radius: 25px; min-height: 50px; width: 100%; min-width: 0; padding: 0 14px; }
+.score { text-align: center; }
+.score strong { font-size: 5rem; font-weight: 850; }
+.duel { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; }
+.duel tr { border-top: 1px solid var(--line); }
+.duel td { font-size: 1.7rem; padding: 10px 0; opacity: .75; }
+.duel .ahead { font-weight: 850; opacity: 1; }
+.duel th { font-weight: 400; }
+
+/* Checkout-Training und Ansagen */
+.ranking small { margin-left: auto; padding-left: 1em; font-weight: 500; }
+.line-up .round { font-size: min(7vh, 3.4rem); font-weight: 750; line-height: 1.1; margin-bottom: 4vh; }
+.line-up > p { font-size: min(4vh, 1.8rem); }
+.winner h1.long { font-size: min(15vw, 26vh); }
+.sound-tag { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 12px; min-height: 44px; padding: 0 16px; border-radius: 22px; font-weight: 700; font-size: 1.1rem; background: var(--signal); color: var(--on-signal); z-index: 2; }
+.call .long { font-size: min(21vw, 60vh); }
+.bar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 12px; }
