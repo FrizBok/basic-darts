@@ -20,17 +20,38 @@ export function gameName({ type, config }) {
 }
 
 /** Anmeldung abgelaufen: zur Anmeldeseite und danach hierher zurück. */
-const toLogin = () => { location.href = `/anmelden?ziel=${encodeURIComponent(location.pathname)}`; };
+const toLogin = () => { location.href = `/anmelden?ziel=${encodeURIComponent(location.pathname + location.search)}`; };
 
-let state = null;
+// Jedes Gerät gehört zu einem Board. Der QR-Code auf dem iPad bringt es als ?board=2 mit.
+const asked = new URLSearchParams(location.search).get('board');
+if (asked) { localStorage.board = asked; history.replaceState(null, '', location.pathname); }
+
+let raw = null, state = null, shown = '';
 const listeners = new Set();
-function accept(next) {
-  if (state && next.rev < state.rev) return;
-  state = next;
+/** Sicht dieses Geräts: das eigene Board mit seinem Spiel, von den anderen nur, wer dort spielt. */
+function build() {
+  const { rev, boards, ...rest } = raw;
+  if (boards.length === 1) localStorage.board = boards[0].id;
+  const own = boards.find((b) => b.id === localStorage.board) ?? null;
+  return { ...rest, board: own && { id: own.id, name: own.name }, match: own?.match ?? null,
+    boards: boards.map(({ id, name, match }) => ({ id, name, playing: match && !match.finished ? match.players.map((p) => p.name) : null, taken: match && !match.finished ? match.players.map((p) => p.id) : [] })) };
+}
+function refresh() {
+  const next = build(), print = JSON.stringify(next);
+  // Würfe an anderen Boards ändern hier nichts und dürfen nichts neu zeichnen.
+  if (print === shown) return;
+  shown = print; state = next;
   document.documentElement.dataset.color = localStorage.color = next.color;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
   for (const fn of listeners) fn(next);
 }
+function accept(next) {
+  if (raw && next.rev < raw.rev) return;
+  if (raw && raw.info.version !== next.info.version) { location.reload(); return; }
+  raw = next;
+  refresh();
+}
+export function chooseBoard(id) { localStorage.board = id; refresh(); }
 export const current = () => state;
 
 /** Live-Verbindung: Der Server schickt jede Änderung sofort. Bleibt es zu lange still, wird neu verbunden. */
@@ -78,7 +99,13 @@ export function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => document.querySelector('.toast')?.remove(), 3500);
 }
+/** Aktion im Spiel am eigenen Board */
+export const play = (action = '', body) => act('POST', `/api/boards/${state.board.id}/match${action}`, body);
 export const act = (...args) => send(...args).catch((e) => { toast(e.message); return null; });
+
+/** Liste aller Boards zum Antippen */
+export const boardList = (s, pick) => el('div', { class: 'board-list' }, s.boards.map((b) => el('button', { type: 'button', 'aria-pressed': String(b.id === s.board?.id),
+  onclick: () => pick(b.id) }, el('strong', {}, b.name), el('span', {}, b.playing ? b.playing.join(', ') : 'frei'))));
 
 /** Bildschirm wach halten. Safari erlaubt das nur über HTTPS. */
 export function stayAwake() {

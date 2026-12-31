@@ -11,7 +11,7 @@ export function openStore(dir) {
     renameSync(`${file}.tmp`, file);
   };
 
-  let base = { color: 'rot', players: [] };
+  let base = { color: 'rot', players: [], boards: [{ id: '1', name: 'Board 1' }] };
   try { base = { ...base, ...read(join(dir, 'base.json')) }; } catch (e) { if (e.code !== 'ENOENT') throw e; }
 
   const matches = [];

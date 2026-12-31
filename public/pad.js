@@ -1,6 +1,6 @@
 // Punkteingabe: aktueller Spieler, drei Darts und das Tastenfeld.
 import { checkoutTiles } from './checkout.js';
-import { act, confirmButton, dartName, el, fold, gameName, markSymbol, unfold } from './common.js';
+import { confirmButton, dartName, el, fold, gameName, markSymbol, play, unfold } from './common.js';
 
 let factor = 1, fixing = false;
 
@@ -9,11 +9,11 @@ export function pad(state, refresh, links = []) {
   if (m.finished) return result(m);
 
   const hit = (n, f = factor) => {
-    const path = fixing ? '/api/match/fix' : '/api/match/dart';
+    const path = fixing ? '/fix' : '/dart';
     factor = 1; fixing = false;
     navigator.vibrate?.(8);
     if (n === 25 && f === 3) f = 2;
-    act('POST', path, n === 0 ? { n: 0, m: 0 } : { n, m: f });
+    play(path, n === 0 ? { n: 0, m: 0 } : { n, m: f });
     refresh();
   };
   // pointerdown statt click: der Wurf zählt beim Berühren, nicht erst beim Loslassen.
@@ -24,11 +24,11 @@ export function pad(state, refresh, links = []) {
   const startFix = () => { fixing = !fixing; unfold('menu', false); refresh(); };
   const slots = [0, 1, 2].map((i) => el('li', { class: m.visit[i] ? 'thrown' : '' }, m.visit[i] ? dartName(m.visit[i]) : ''));
 
-  const bar = el('div', { class: 'bar' }, el('span', {}, gameName(m)),
+  const bar = el('div', { class: 'bar' }, el('span', {}, state.boards.length > 1 ? `${state.board.name}, ${gameName(m)}` : gameName(m)),
     fold('menu', 'Menü',
       m.throws > 0 && el('button', { type: 'button', onclick: startFix }, fixing ? 'Korrektur abbrechen' : 'Letzten Dart korrigieren'),
       links.map(([label, run]) => el('button', { type: 'button', onclick: () => { unfold('menu', false); run(); } }, label)),
-      confirmButton('Spiel beenden', 'Wirklich beenden?', () => { unfold('menu', false); act('POST', '/api/match/end'); }, '')));
+      confirmButton('Spiel beenden', 'Wirklich beenden?', () => { unfold('menu', false); play('/end'); }, '')));
   const head = el('section', { class: `turn ${x01 ? '' : 'plain-turn'}` },
     el('div', { class: 'turn-top' }, el('h1', {}, p.name), el('ol', { class: 'slots', 'aria-label': 'Darts dieser Aufnahme' }, slots)),
     el('p', { class: 'turn-score' }, String(x01 ? p.remaining : p.points)),
@@ -50,15 +50,15 @@ export function pad(state, refresh, links = []) {
     fixing ? el('p', { class: 'fix-note', role: 'status' }, 'Tippe den richtigen Wert für den letzten Dart.') : others || el('span'),
     keys,
     el('div', { class: 'actions' },
-      key('Zurück', () => { fixing = false; act('POST', '/api/match/undo'); }, 'action', { disabled: !m.throws }),
-      key('Weiter', () => { fixing = false; act('POST', '/api/match/next'); }, 'action go')));
+      key('Zurück', () => { fixing = false; play('/undo'); }, 'action', { disabled: !m.throws }),
+      key('Weiter', () => { fixing = false; play('/next'); }, 'action go')));
 }
 
 function result(m) {
   return el('div', { class: 'result' },
     el('h1', {}, `${m.players[m.winner].name} gewinnt`),
     el('p', {}, gameName(m)),
-    el('button', { type: 'button', class: 'main', onclick: () => act('POST', '/api/match/rematch') }, 'Revanche starten'),
-    el('button', { type: 'button', class: 'second', onclick: () => act('POST', '/api/match/end') }, 'Neues Spiel wählen'),
-    el('button', { type: 'button', class: 'second', onclick: () => act('POST', '/api/match/undo') }, 'Letzten Dart zurücknehmen'));
+    el('button', { type: 'button', class: 'main', onclick: () => play('/rematch') }, 'Revanche starten'),
+    el('button', { type: 'button', class: 'second', onclick: () => play('/end') }, 'Neues Spiel wählen'),
+    el('button', { type: 'button', class: 'second', onclick: () => play('/undo') }, 'Letzten Dart zurücknehmen'));
 }

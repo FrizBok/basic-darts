@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,8 +43,14 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
   const open = (path) => ['/anmelden', '/anmelden.js', '/style.css', '/icon.png', '/manifest.webmanifest'].includes(path) || path.startsWith('/fonts/');
   const clients = new Set();
   const nameOf = (id) => base.players.find((p) => p.id === id)?.name ?? 'Unbekannt';
-  const active = () => matches.find((m) => !m.closed) ?? null;
-  const running = () => active() ?? fail(409, 'Es läuft gerade kein Spiel');
+  // Jedes Board hat höchstens ein laufendes Spiel. Ältere Spiele ohne Angabe gehören zu Board 1.
+  const active = (board) => matches.find((m) => !m.closed && (m.board ?? '1') === board) ?? null;
+  const running = (board) => active(board) ?? fail(409, 'Es läuft gerade kein Spiel');
+  const boardOf = (id) => base.boards.find((b) => b.id === id) ?? fail(404, 'Dieses Board gibt es nicht');
+  // Ändern sich die Dateien der Oberfläche, laden offene Geräte sich selbst neu.
+  const hash = createHash('sha256');
+  for (const name of Object.keys(files).sort()) hash.update(name).update(readFileSync(files[name]));
+  const version = hash.digest('hex').slice(0, 12);
 
   const view = (m) => {
     if (!m) return null;
@@ -56,28 +62,36 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
     rev,
     color: base.color,
     players: base.players.filter((p) => !p.archived).map(({ id, name }) => ({ id, name })),
-    match: view(active()),
-    info: { login: Boolean(auth), url: publicUrl || null, host: publicHost || tls?.lanHost || null, http: ports.http, https: ports.https },
+    boards: base.boards.map(({ id, name }) => ({ id, name, match: view(active(id)) })),
+    info: { version, login: Boolean(auth), url: publicUrl || null, host: publicHost || tls?.lanHost || null, http: ports.http, https: ports.https },
   });
   const publish = () => { rev += 1; const data = `data: ${JSON.stringify(snapshot())}\n\n`; for (const c of clients) c.write(data); };
   const beat = setInterval(() => { for (const c of clients) c.write('event: da\ndata: 1\n\n'); }, 5000);
   beat.unref();
 
-  const checkName = (raw, own) => {
+  const checkName = (raw, own, list = base.players) => {
     const name = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : '';
     if (!name) fail(400, 'Gib einen Namen ein');
     if (name.length > 20) fail(400, 'Der Name darf höchstens 20 Zeichen haben');
-    if (base.players.some((p) => !p.archived && p.id !== own && p.name.toLowerCase() === name.toLowerCase())) fail(400, `${name} gibt es schon`);
+    if (list.some((p) => !p.archived && p.id !== own && p.name.toLowerCase() === name.toLowerCase())) fail(400, `${name} gibt es schon`);
     return name;
   };
   const player = (id) => base.players.find((p) => p.id === id && !p.archived) ?? fail(404, 'Diesen Spieler gibt es nicht');
-  const start = (body) => {
-    if (body.players?.some?.((id) => !base.players.some((p) => p.id === id && !p.archived))) fail(400, 'Diesen Spieler gibt es nicht');
-    const m = { id: randomUUID(), startedAt: Date.now(), ...createMatch(body) };
+  const checkFree = (players, board) => {
+    for (const other of base.boards.filter((b) => b.id !== board)) {
+      const m = active(other.id), busy = m && !derive(m).finished && players.find((id) => m.players.includes(id));
+      if (busy) fail(409, `${nameOf(busy)} spielt gerade an ${other.name}`);
+    }
+  };
+  const start = (body, board) => {
+    if (active(board)) fail(409, 'An diesem Board läuft schon ein Spiel');
+    if (!Array.isArray(body.players) || body.players.some((id) => !base.players.some((p) => p.id === id && !p.archived))) fail(400, 'Diesen Spieler gibt es nicht');
+    checkFree(body.players, board);
+    const m = { id: randomUUID(), board, startedAt: Date.now(), ...createMatch(body) };
     store.addMatch(m);
     return { id: m.id };
   };
-  const change = (fn) => (body) => { const m = running(); fn(m, body); store.saveMatch(m); return { ok: true }; };
+  const change = (fn) => (body, board) => { const m = running(board); fn(m, body); store.saveMatch(m); return { ok: true }; };
   const close = (m) => { if (m.darts.length) { m.closed = true; store.saveMatch(m); } else store.removeMatch(m); };
 
   const routes = {
@@ -98,7 +112,7 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
     'PATCH /api/players/:id': (body, id) => { const p = player(id); p.name = checkName(body.name, id); store.saveBase(); return p; },
     'DELETE /api/players/:id': (body, id) => {
       const p = player(id);
-      if (active()?.players.includes(id)) fail(409, `${p.name} spielt gerade mit. Beende zuerst das Spiel.`);
+      if (base.boards.some((b) => active(b.id)?.players.includes(id))) fail(409, `${p.name} spielt gerade mit. Beende zuerst das Spiel.`);
       p.archived = true; store.saveBase();
       return { ok: true };
     },
@@ -107,18 +121,36 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
       base.color = body.color; store.saveBase();
       return { ok: true };
     },
-    'POST /api/match': (body) => { if (active()) fail(409, 'Es läuft schon ein Spiel'); return start(body); },
-    'POST /api/match/dart': change((m, body) => applyDart(m, body)),
-    'POST /api/match/undo': change((m) => undo(m)),
-    'POST /api/match/next': change((m) => next(m)),
-    'POST /api/match/fix': change((m, body) => fix(m, body)),
-    'POST /api/match/end': () => { close(running()); return { ok: true }; },
-    'POST /api/match/rematch': () => {
-      const m = running();
+    'POST /api/boards': (body) => {
+      if (base.boards.length >= 12) fail(400, 'Mehr als 12 Boards gehen nicht');
+      const id = String(Math.max(...base.boards.map((b) => Number(b.id)), ...matches.map((m) => Number(m.board ?? 1))) + 1);
+      let n = base.boards.length + 1;
+      while (base.boards.some((b) => b.name === `Board ${n}`)) n += 1;
+      const board = { id, name: checkName(body.name ?? `Board ${n}`, null, base.boards) };
+      base.boards.push(board); store.saveBase();
+      return board;
+    },
+    'PATCH /api/boards/:id': (body, id) => { const b = boardOf(id); b.name = checkName(body.name, id, base.boards); store.saveBase(); return b; },
+    'DELETE /api/boards/:id': (body, id) => {
+      const b = boardOf(id);
+      if (active(id)) fail(409, `An ${b.name} läuft gerade ein Spiel`);
+      if (base.boards.length === 1) fail(409, 'Ein Board muss bleiben');
+      base.boards.splice(base.boards.indexOf(b), 1); store.saveBase();
+      return { ok: true };
+    },
+    'POST /match': (body, board) => start(body, board),
+    'POST /match/dart': change((m, body) => applyDart(m, body)),
+    'POST /match/undo': change((m) => undo(m)),
+    'POST /match/next': change((m) => next(m)),
+    'POST /match/fix': change((m, body) => fix(m, body)),
+    'POST /match/end': (body, board) => { close(running(board)); return { ok: true }; },
+    'POST /match/rematch': (body, board) => {
+      const m = running(board);
       if (!derive(m).finished) fail(409, 'Das Spiel läuft noch');
       const [first, ...rest] = m.players;
+      checkFree(m.players, board);
       close(m);
-      return start({ type: m.type, config: m.config, players: [...rest, first] });
+      return start({ type: m.type, config: m.config, players: [...rest, first] }, board);
     },
     'DELETE /api/matches/:id': (body, id) => {
       const m = matches.find((x) => x.id === id && x.closed) ?? fail(404, 'Dieses Spiel gibt es nicht');
@@ -143,6 +175,8 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
     if (origin && origin !== publicUrl && origin !== `http://${host}` && origin !== `https://${host}`) fail(403, 'Fremde Herkunft');
   };
 
+  const boardQuery = (url) => (/^\d{1,6}$/.test(url.searchParams.get('board') ?? '') ? `?board=${url.searchParams.get('board')}` : '');
+
   async function handle(req, res) {
     const json = (status, data) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(data)); };
     try {
@@ -163,7 +197,7 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
         const session = auth.session(req);
         if (!session) {
           if (!Object.hasOwn(pages, path)) fail(401, 'Bitte melde dich an');
-          res.writeHead(302, { location: `/anmelden?ziel=${encodeURIComponent(path)}`, 'cache-control': 'no-store' });
+          res.writeHead(302, { location: `/anmelden?ziel=${encodeURIComponent(path + boardQuery(url))}`, 'cache-control': 'no-store' });
           return res.end();
         }
         const renewed = Object.hasOwn(pages, path) && auth.renew(session);
@@ -186,7 +220,7 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
         const local = /^(localhost|127\.)/.test(host);
         const target = publicHost || (local ? tls?.lanHost : host);
         if (!publicUrl && !target) fail(404, 'Heimnetz-Adresse noch unbekannt');
-        const svg = await QRCode.toString(publicUrl ? `${publicUrl}/` : `http://${target}:${ports.http}/`, { type: 'svg', margin: 2 });
+        const svg = await QRCode.toString(`${publicUrl || `http://${target}:${ports.http}`}/${boardQuery(url)}`, { type: 'svg', margin: 2 });
         res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' });
         return res.end(svg);
       }
@@ -196,8 +230,12 @@ export function createApp({ store, ports, tls = null, publicHost = '', publicUrl
       }
       if (path.startsWith('/api/')) {
         const direct = `${req.method} ${path}`;
-        const [, , group, id] = path.split('/');
-        const route = Object.hasOwn(routes, direct) ? routes[direct] : routes[`${req.method} /api/${group}/:id`];
+        // /api/boards/2/match/dart wird zur Regel "POST /match/dart" für Board 2
+        const [, board, action] = /^\/api\/boards\/([^/]+)(\/match(?:\/\w+)?)$/.exec(path) ?? [];
+        const [, , group, single] = path.split('/'), id = board ?? single;
+        const key = action ? `${req.method} ${action}` : Object.hasOwn(routes, direct) ? direct : `${req.method} /api/${group}/:id`;
+        const route = Object.hasOwn(routes, key) ? routes[key] : null;
+        if (action) boardOf(board);
         if (!route) fail(404, 'Nicht gefunden');
         if (req.method !== 'GET') sameOrigin(req);
         const result = route(await readBody(req), id);

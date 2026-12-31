@@ -25,7 +25,8 @@ Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Safari-L
 
 - **X01:** 101, 301, 501, 701 mit Single, Double oder Master out, Single oder Double in, Legs, Checkout als einzelne Kacheln unter der Punktzahl
 - **Cricket:** Standard und Cut-throat, mit Legs
-- 1 bis 8 Spieler, Zurück, Korrigieren des letzten Darts (im Menü), Revanche
+- Mehrere Boards mit eigenen Spielen gleichzeitig, jedes iPad zeigt sein Board
+- 1 bis 8 Spieler je Spiel, Zurück, Korrigieren des letzten Darts (im Menü), Revanche
 - Jede Eingabe und jedes Zurück erscheint sofort auf allen Geräten
 - **Statistik:** Average, erste 9 Darts, Doppelquote, höchster Checkout, bestes Leg, 180er, Treffer pro Runde, Trefferkarte und Verlauf
 - **Farben:** Rot, Blau, Grün, Lila, Orange, Gold
@@ -35,6 +36,15 @@ Mit „Teilen“ und „Zum Home-Bildschirm“ laufen beide Seiten ohne Safari-L
 | Eingabe | Cricket | Statistik | Farben |
 |---|---|---|---|
 | ![Eingabe X01](docs/eingabe-x01.png) | ![Eingabe Cricket](docs/eingabe-cricket.png) | ![Statistik](docs/statistik.png) | ![Farben](docs/farben.png) |
+
+## Mehrere Spiele gleichzeitig
+
+Unter „Mehr“ fügst du Boards hinzu und benennst sie. An jedem Board läuft ein eigenes Spiel.
+
+- **iPad:** Beim ersten Öffnen von `/anzeige` das Board antippen. Das iPad merkt es sich und zeigt danach jedes neue Spiel an diesem Board. Wechseln geht über den Namen oben rechts. Fest verlinken kannst du es mit `/anzeige?board=2`.
+- **iPhone:** Den QR-Code auf dem iPad scannen, dann gehört es zum selben Board. Von Hand geht es im Spiel über „Menü“ und „Board wechseln“.
+
+Gibt es nur ein Board, taucht die Auswahl nirgends auf. Farbe, Spieler und Statistik gelten für alle Boards.
 
 ## Kamera am Board (experimentell)
 

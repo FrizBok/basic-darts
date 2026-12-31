@@ -1,7 +1,7 @@
 if (localStorage.color) document.documentElement.dataset.color = localStorage.color;
 const form = document.querySelector('form'), warn = document.querySelector('.warn'), button = form.querySelector('button');
 const wanted = new URLSearchParams(location.search).get('ziel');
-const target = ['/', '/anzeige', '/kamera'].includes(wanted) ? wanted : '/';
+const target = /^\/(anzeige|kamera)?(\?board=\d+)?$/.test(wanted ?? '') ? wanted : '/';
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();

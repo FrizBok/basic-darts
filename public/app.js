@@ -1,4 +1,4 @@
-import { act, COLORS, confirmButton, current, el, fold, gameName, live, num, stayAwake, svg, toast } from './common.js';
+import { act, boardList, chooseBoard, COLORS, confirmButton, current, el, fold, gameName, live, num, play, stayAwake, svg, toast } from './common.js';
 import { pad } from './pad.js';
 import { hitMap } from './board.js';
 
@@ -13,12 +13,13 @@ const go = (id) => { tab = id; if (id === 'statistik') loadStats(); draw(); scro
 const draw = () => {
   const state = current();
   if (!state) return;
+  if (tab === 'spiel' && !state.board) tab = 'board';
   document.body.dataset.tab = tab;
   const playing = tab === 'spiel' && state.match;
   document.body.classList.toggle('playing', Boolean(playing));
   nav.replaceChildren(...[['spiel', 'Spiel'], ['spieler', 'Spieler'], ['statistik', 'Statistik'], ['mehr', 'Mehr']].map(([id, label]) =>
-    el('button', { type: 'button', 'aria-current': tab === id ? 'page' : null, onclick: () => go(id) }, label)));
-  view.replaceChildren(...[{ spiel: () => (state.match ? pad(state, draw, [['Statistik', () => go('statistik')], ['Farbe und Geräte', () => go('mehr')]]) : newGame(state)), spieler, statistik, mehr, geraet }[tab](state)].flat());
+    el('button', { type: 'button', 'aria-current': (tab === 'board' ? 'spiel' : tab) === id ? 'page' : null, onclick: () => go(id) }, label)));
+  view.replaceChildren(...[{ spiel: () => (state.match ? pad(state, draw, [state.boards.length > 1 && ['Board wechseln', () => go('board')], ['Statistik', () => go('statistik')], ['Farbe und Geräte', () => go('mehr')]].filter(Boolean)) : newGame(state)), spieler, statistik, mehr, geraet, board }[tab](state)].flat());
 };
 
 const choice = (label, key, options) => el('fieldset', { class: 'choice' }, el('legend', {}, label),
@@ -26,21 +27,27 @@ const choice = (label, key, options) => el('fieldset', { class: 'choice' }, el('
     onclick: () => { setup[key] = value; remember(); draw(); } }, text))));
 const remember = () => { localStorage.setup = JSON.stringify(setup); };
 
+function board(state) {
+  return [el('h1', {}, 'An welchem Board spielt ihr?'), boardList(state, (id) => { chooseBoard(id); go('spiel'); })];
+}
 function newGame(state) {
   if (!state.players.length) return [el('h1', {}, 'Wer spielt mit?'), el('p', {}, 'Lege zuerst mindestens einen Spieler an.'), playerForm()];
   const known = new Set(state.players.map((p) => p.id));
   setup.players = [...new Set(setup.players ?? state.players.slice(0, 2).map((p) => p.id))].filter((id) => known.has(id));
+  const busy = new Set(state.boards.flatMap((b) => b.taken));
+  setup.players = setup.players.filter((id) => !busy.has(id));
   const x01 = setup.type === 'x01';
   return [
-    el('h1', {}, 'Neues Spiel'),
+    el('div', { class: 'title' }, el('h1', {}, 'Neues Spiel'),
+      state.boards.length > 1 && el('button', { type: 'button', class: 'plain', onclick: () => go('board') }, state.board.name)),
     choice('Spielart', 'type', [['x01', 'X01'], ['cricket', 'Cricket']]),
     el('fieldset', { class: 'choice' }, el('legend', {}, 'Wer spielt?'),
       el('div', { class: 'people' }, state.players.map((p) => {
         const at = setup.players.indexOf(p.id);
-        return el('button', { type: 'button', 'aria-pressed': String(at >= 0), onclick: () => {
+        return el('button', { type: 'button', 'aria-pressed': String(at >= 0), disabled: busy.has(p.id), onclick: () => {
           if (at >= 0) setup.players.splice(at, 1); else if (setup.players.length < 8) setup.players.push(p.id); else toast('Höchstens 8 Spieler');
           remember(); draw();
-        } }, el('span', {}, p.name), at >= 0 && el('b', {}, `${at + 1}.`));
+        } }, el('span', {}, p.name), busy.has(p.id) ? el('small', {}, 'spielt gerade') : at >= 0 && el('b', {}, `${at + 1}.`));
       }))),
     fold('regeln', el('span', {}, 'Regeln ', el('strong', {}, gameName({ type: setup.type, config: setup }))),
       x01 && choice('Startpunkte', 'start', [101, 301, 501, 701].map((v) => [v, String(v)])),
@@ -50,7 +57,7 @@ function newGame(state) {
       choice('Legs zum Sieg', 'legs', [1, 2, 3, 4, 5].map((v) => [v, String(v)]))),
     el('button', { type: 'button', class: 'main', disabled: !setup.players.length, onclick: () => {
       const { type, players, start, out, legs, mode } = setup;
-      act('POST', '/api/match', { type, players, config: x01 ? { start, out, in: setup.in, legs } : { mode, legs } });
+      play('', { type, players, config: x01 ? { start, out, in: setup.in, legs } : { mode, legs } });
       scrollTo(0, 0);
     } }, 'Spiel starten'),
   ].filter(Boolean);
@@ -125,11 +132,19 @@ function geraet() {
 }
 function mehr(state) {
   const { host, https, url } = state.info, trusted = Boolean(url?.startsWith('https:'));
-  const camera = trusted ? `${url}/kamera` : `https://${/^(localhost|127\.)/.test(location.hostname) ? 'localhost' : location.hostname || host}:${https}/kamera`;
+  const camera = trusted ? `${url}/kamera?board=${state.board?.id ?? ''}` : `https://${/^(localhost|127\.)/.test(location.hostname) ? 'localhost' : location.hostname || host}:${https}/kamera?board=${state.board?.id ?? ''}`;
   return [
     el('h1', {}, 'Farbe'),
     el('div', { class: 'swatches' }, Object.entries(COLORS).map(([id, label]) => el('button', { type: 'button', 'data-color': id, 'aria-pressed': String(state.color === id),
       onclick: () => act('PUT', '/api/settings', { color: id }) }, label))),
+    el('h2', {}, 'Boards'),
+    el('div', {}, el('ul', { class: 'roster' }, state.boards.map((b) => {
+      const input = el('input', { value: b.name, maxlength: 20, 'aria-label': `Name von ${b.name}`, autocomplete: 'off', enterkeyhint: 'done',
+        onchange: async () => { if (!await act('PATCH', `/api/boards/${b.id}`, { name: input.value })) input.value = b.name; },
+        onkeydown: (e) => { if (e.key === 'Enter') input.blur(); } });
+      return el('li', {}, input, state.boards.length > 1 && confirmButton('Entfernen', 'Wirklich?', () => act('DELETE', `/api/boards/${b.id}`)));
+    })), el('p', { class: 'note' }, 'An jedem Board läuft ein eigenes Spiel. Jedes iPad zeigt ein Board.')),
+    el('button', { type: 'button', class: 'second', onclick: () => act('POST', '/api/boards') }, 'Board hinzufügen'),
     el('h2', {}, 'Geräte'),
     el('div', { class: 'links' }, el('a', { href: '/anzeige' }, 'Punkteanzeige für das iPad'), el('a', { href: camera }, 'Kamera am Board (experimentell)')),
     !trusted && fold('zertifikat', 'Safari warnt bei der Kamera?', el('p', {}, 'Tippe auf „Details einblenden“ und dann auf „diese Website öffnen“.'),
@@ -144,7 +159,7 @@ function mehr(state) {
 let wasPlaying = null;
 live((state) => {
   // Nicht neu zeichnen, während jemand tippt; sonst verliert das Feld den Fokus.
-  if (document.activeElement?.tagName === 'INPUT' && tab === 'spieler' && document.activeElement.value) return;
+  if (document.activeElement?.tagName === 'INPUT' && ['spieler', 'mehr'].includes(tab) && document.activeElement.value) return;
   if (tab === 'statistik' && wasPlaying !== state.match?.throws) loadStats();
   wasPlaying = state.match?.throws;
   draw();

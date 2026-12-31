@@ -1,8 +1,8 @@
 import { checkoutTiles } from './checkout.js';
-import { dartName, el, gameName, live, markSymbol, num, stayAwake } from './common.js';
+import { boardList, chooseBoard, dartName, el, gameName, live, markSymbol, num, stayAwake } from './common.js';
 
 const root = document.querySelector('main'), call = document.querySelector('.call');
-let before = null, callTimer;
+let before = null, callTimer, choosing = false;
 
 const slots = (m) => el('ol', { class: 'slots' }, [0, 1, 2].map((i) =>
   el('li', { class: m.visit[i] ? 'thrown' : '' }, m.visit[i] ? dartName(m.visit[i]) : '')));
@@ -32,11 +32,11 @@ function cricket(m) {
 async function idle(state) {
   let ranked = [];
   try { ranked = (await (await fetch('/api/stats')).json()).players.filter((p) => p.stats.x01.average !== null).sort((a, b) => b.stats.x01.average - a.stats.x01.average).slice(0, 6); } catch { /* Rangliste ist entbehrlich */ }
-  if (before?.match) return;
+  if (before !== state || state.match || choosing) return;
   const known = !/^(localhost|127\.)/.test(location.hostname) || state.info.host || state.info.url;
   root.replaceChildren(el('div', { class: 'idle' },
-    el('section', {}, el('h1', {}, 'Bereit für das nächste Spiel'),
-      known ? [el('p', {}, 'Scanne den Code mit dem iPhone und starte dort ein Spiel.'), el('img', { src: '/api/qr.svg', alt: 'QR-Code zur Eingabe', class: 'qr' })]
+    el('section', {}, el('h1', {}, state.boards.length > 1 ? `${state.board.name} ist bereit` : 'Bereit für das nächste Spiel'),
+      known ? [el('p', {}, 'Scanne den Code mit dem iPhone und starte dort ein Spiel.'), el('img', { src: `/api/qr.svg?board=${state.board.id}`, alt: 'QR-Code zur Eingabe', class: 'qr' })]
         : el('p', {}, `Öffne diese Seite über die Heimnetz-Adresse des Computers, zum Beispiel http://192.168.178.20:${state.info.http}, dann erscheint hier ein QR-Code.`)),
     ranked.length > 0 && el('section', { class: 'rank' }, el('h2', {}, 'Bester Average'), el('ol', {}, ranked.map((p) => el('li', {}, el('span', {}, p.name), el('strong', {}, num(p.stats.x01.average))))))));
 }
@@ -57,13 +57,27 @@ function announce(m, old) {
   else if (m.type === 'x01' && v.score >= 100) shout(String(v.score), name);
 }
 
-live((state) => {
-  const m = state.match, old = before?.match;
-  before = state;
-  root.dataset.mode = m ? m.type : 'idle';
-  if (!m) { call.classList.remove('show'); idle(state); return; }
+// Nur bei mehreren Boards: kleiner Name in der Ecke, antippen zum Wechseln.
+const tag = document.querySelector('.board-tag');
+tag.addEventListener('click', () => { choosing = !choosing; draw(before); });
+
+function draw(state) {
+  const m = state.match;
+  if (state.boards.length < 2) choosing = false; else if (!state.board) choosing = true;
+  tag.hidden = state.boards.length < 2 || !state.board;
+  tag.textContent = choosing ? 'Schließen' : state.board?.name ?? '';
+  if (choosing) {
+    root.replaceChildren(el('div', { class: 'choose' }, el('h1', {}, 'Welches Board zeigt dieses iPad?'), boardList(state, (id) => { choosing = false; chooseBoard(id); draw(before); })));
+    return;
+  }
+  if (!m) { idle(state); return; }
   root.replaceChildren(m.type === 'x01' ? x01(m) : cricket(m),
     m.finished ? el('div', { class: 'winner' }, el('h1', {}, m.players[m.winner].name), el('p', {}, 'gewinnt das Spiel')) : '');
-  announce(m, old);
+}
+live((state) => {
+  const old = before?.match;
+  before = state;
+  draw(state);
+  if (state.match && !choosing) announce(state.match, old); else call.classList.remove('show');
 });
 stayAwake();

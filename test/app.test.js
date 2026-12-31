@@ -24,7 +24,7 @@ async function boot(t, dir = mkdtempSync(join(tmpdir(), 'darts-')), options = {}
 const setup = async (call) => {
   const a = (await call('POST', '/api/players', { name: 'Anna' })).body.id;
   const b = (await call('POST', '/api/players', { name: 'Ben' })).body.id;
-  await call('POST', '/api/match', { type: 'x01', players: [a, b], config: { start: 101 } });
+  await call('POST', '/api/boards/1/match', { type: 'x01', players: [a, b], config: { start: 101 } });
   return [a, b];
 };
 
@@ -43,15 +43,15 @@ test('Spieler anlegen, umbenennen, entfernen; doppelte und leere Namen ablehnen'
 test('Ein Match läuft über die API und überlebt einen Neustart', async (t) => {
   const { call, dir } = await boot(t);
   await setup(call);
-  await call('POST', '/api/match/dart', { n: 17, m: 3 });
-  let s = (await call('GET', '/api/state')).body.match;
+  await call('POST', '/api/boards/1/match/dart', { n: 17, m: 3 });
+  let s = (await call('GET', '/api/state')).body.boards[0].match;
   assert.equal(s.players[0].remaining, 50);
   assert.equal(s.players[0].name, 'Anna');
   const again = createApp({ store: openStore(dir), ports: { http: 1, https: 2 } });
-  assert.equal(again.snapshot().match.players[0].remaining, 50);
+  assert.equal(again.snapshot().boards[0].match.players[0].remaining, 50);
   again.close();
-  await call('POST', '/api/match/dart', { n: 25, m: 2 });
-  s = (await call('GET', '/api/state')).body.match;
+  await call('POST', '/api/boards/1/match/dart', { n: 25, m: 2 });
+  s = (await call('GET', '/api/state')).body.boards[0].match;
   assert.equal(s.finished, true);
   const stats = (await call('GET', '/api/stats')).body;
   assert.equal(stats.players.find((p) => p.name === 'Anna').stats.wins, 1);
@@ -61,26 +61,26 @@ test('Ein Match läuft über die API und überlebt einen Neustart', async (t) =>
 test('Zweites Match wird abgelehnt, solange eines läuft; Revanche startet mit Tausch', async (t) => {
   const { call } = await boot(t);
   const [a, b] = await setup(call);
-  assert.equal((await call('POST', '/api/match', { type: 'cricket', players: [a, b] })).status, 409);
-  await call('POST', '/api/match/dart', { n: 17, m: 3 });
-  assert.equal((await call('POST', '/api/match/rematch')).status, 409);
-  await call('POST', '/api/match/dart', { n: 25, m: 2 });
-  await call('POST', '/api/match/rematch');
-  const { match } = (await call('GET', '/api/state')).body;
+  assert.equal((await call('POST', '/api/boards/1/match', { type: 'cricket', players: [a, b] })).status, 409);
+  await call('POST', '/api/boards/1/match/dart', { n: 17, m: 3 });
+  assert.equal((await call('POST', '/api/boards/1/match/rematch')).status, 409);
+  await call('POST', '/api/boards/1/match/dart', { n: 25, m: 2 });
+  await call('POST', '/api/boards/1/match/rematch');
+  const { match } = (await call('GET', '/api/state')).body.boards[0];
   assert.deepEqual(match.players.map((p) => p.id), [b, a]);
 });
 
 test('Leeres Match hinterlässt beim Beenden keine Spuren', async (t) => {
   const { call } = await boot(t);
   await setup(call);
-  await call('POST', '/api/match/end');
-  assert.equal((await call('GET', '/api/state')).body.match, null);
+  await call('POST', '/api/boards/1/match/end');
+  assert.equal((await call('GET', '/api/state')).body.boards[0].match, null);
   assert.equal((await call('GET', '/api/stats')).body.matches.length, 0);
 });
 
 test('Unbekannte Spieler, falsche Farben, falscher Inhaltstyp und Pfad-Tricks werden abgelehnt', async (t) => {
   const { call, base } = await boot(t);
-  assert.equal((await call('POST', '/api/match', { type: 'x01', players: ['nope'] })).status, 400);
+  assert.equal((await call('POST', '/api/boards/1/match', { type: 'x01', players: ['nope'] })).status, 400);
   assert.equal((await call('PUT', '/api/settings', { color: 'pink' })).status, 400);
   assert.equal((await call('PUT', '/api/settings', { color: 'gold' })).status, 200);
   assert.equal((await fetch(base + '/api/players', { method: 'POST', body: '{"name":"x"}' })).status, 415);
@@ -98,9 +98,9 @@ test('Live-Verbindung liefert Änderungen sofort', async (t) => {
   assert.match(await read(), /"color":"lila"/);
   await setup(call);
   for (let i = 0; i < 3; i++) await read();
-  await call('POST', '/api/match/dart', { n: 20, m: 3 });
+  await call('POST', '/api/boards/1/match/dart', { n: 20, m: 3 });
   assert.match(await read(), /"remaining":41/);
-  await call('POST', '/api/match/undo');
+  await call('POST', '/api/boards/1/match/undo');
   assert.doesNotMatch(await read(), /"remaining":41/, 'Zurück erscheint ebenfalls sofort');
   await reader.cancel();
 });
@@ -135,4 +135,57 @@ test('Öffentliche Adresse wird vereinheitlicht und geprüft', () => {
   assert.equal(cleanPublicUrl(''), '');
   assert.throws(() => cleanPublicUrl('https://darts.example.de/unterordner'), /PUBLIC_URL/);
   assert.throws(() => cleanPublicUrl('ftp://x'), /PUBLIC_URL/);
+});
+
+test('Zwei Boards spielen unabhängig voneinander', async (t) => {
+  const { call } = await boot(t);
+  const id = async (name) => (await call('POST', '/api/players', { name })).body.id;
+  const [a, b, c, d] = [await id('Anna'), await id('Ben'), await id('Cem'), await id('Dora')];
+  const two = (await call('POST', '/api/boards', {})).body;
+  assert.equal(two.name, 'Board 2');
+  await call('POST', '/api/boards/1/match', { type: 'x01', players: [a, b], config: { start: 301 } });
+  assert.equal((await call('POST', `/api/boards/${two.id}/match`, { type: 'x01', players: [a, c], config: { start: 501 } })).status, 409, 'Anna spielt schon');
+  assert.equal((await call('POST', `/api/boards/${two.id}/match`, { type: 'x01', players: [c, d], config: { start: 501 } })).status, 200);
+  await call('POST', '/api/boards/1/match/dart', { n: 20, m: 3 });
+  await call('POST', `/api/boards/${two.id}/match/dart`, { n: 19, m: 1 });
+  const rest = async () => (await call('GET', '/api/state')).body.boards.map((x) => x.match?.players[0].remaining ?? null);
+  assert.deepEqual(await rest(), [241, 482]);
+  await call('POST', `/api/boards/${two.id}/match/undo`);
+  assert.deepEqual(await rest(), [241, 501]);
+  await call('POST', '/api/boards/1/match/end');
+  assert.deepEqual(await rest(), [null, 501]);
+});
+
+test('Boards umbenennen und entfernen, aber nie das letzte oder ein bespieltes', async (t) => {
+  const { call } = await boot(t);
+  await setup(call);
+  const two = (await call('POST', '/api/boards', { name: 'Keller' })).body;
+  assert.equal((await call('POST', '/api/boards', { name: 'keller' })).status, 400);
+  assert.equal((await call('PATCH', `/api/boards/${two.id}`, { name: 'Garage' })).body.name, 'Garage');
+  assert.equal((await call('DELETE', '/api/boards/1')).status, 409, 'dort läuft ein Spiel');
+  assert.equal((await call('DELETE', `/api/boards/${two.id}`)).status, 200);
+  await call('POST', '/api/boards/1/match/end');
+  assert.equal((await call('DELETE', '/api/boards/1')).status, 409, 'letztes Board');
+  assert.equal((await call('POST', '/api/boards/9/match/undo')).status, 404);
+});
+
+test('Ein Spiel aus der Zeit vor den Boards läuft auf Board 1 weiter', async (t) => {
+  const { call, dir } = await boot(t);
+  await setup(call);
+  const store = openStore(dir);
+  delete store.matches[0].board; store.saveMatch(store.matches[0]);
+  const old = createApp({ store: openStore(dir), ports: { http: 1, https: 2 } });
+  assert.equal(old.snapshot().boards[0].match.players.length, 2);
+  old.close();
+});
+
+test('Nach dem Spielende darf man an einem anderen Board weiterspielen', async (t) => {
+  const { call } = await boot(t);
+  const [a, b] = await setup(call);
+  const two = (await call('POST', '/api/boards', {})).body;
+  await call('POST', '/api/boards/1/match/dart', { n: 17, m: 3 });
+  await call('POST', '/api/boards/1/match/dart', { n: 25, m: 2 });
+  assert.equal((await call('POST', `/api/boards/${two.id}/match`, { type: 'cricket', players: [a, b] })).status, 200);
+  assert.equal((await call('POST', '/api/boards/1/match/rematch')).status, 409);
+  assert.ok((await call('GET', '/api/state')).body.boards[0].match, 'abgelehnte Revanche lässt das alte Spiel stehen');
 });

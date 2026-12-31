@@ -31,6 +31,7 @@ test('Ohne Anmeldung sind Seiten, Daten und Live-Verbindung zu', async (t) => {
   const page = await get('/anzeige');
   assert.equal(page.status, 302);
   assert.equal(page.headers.get('location'), '/anmelden?ziel=%2Fanzeige');
+  assert.equal((await get('/anzeige?board=2&x=1')).headers.get('location'), '/anmelden?ziel=%2Fanzeige%3Fboard%3D2');
   for (const path of ['/api/state', '/api/stats', '/api/events', '/api/qr.svg']) assert.equal((await get(path)).status, 401, path);
   assert.equal((await post('/api/players', { name: 'X' })).status, 401);
   for (const path of ['/anmelden', '/anmelden.js', '/style.css', '/api/gesund']) assert.equal((await get(path)).status, 200, path);

@@ -1,4 +1,4 @@
-import { act, current, dartName, el, live, stayAwake, toast } from './common.js';
+import { boardList, chooseBoard, current, dartName, el, live, play, stayAwake, toast } from './common.js';
 import { pad } from './pad.js';
 import { ANCHORS, ANCHOR_NAMES, findBoard, homography, project, Tracker, viewAngle } from './vision.js';
 
@@ -61,13 +61,13 @@ async function handle(e) {
   if (!m || m.finished) { if (e.type === 'dart') say('Starte zuerst ein Spiel.'); return; }
   if (e.type === 'dart') {
     lastDart = e.image;
-    if (!await act('POST', '/api/match/dart', { n: e.n, m: e.m })) return;
+    if (!await play('/dart', { n: e.n, m: e.m })) return;
     const now = current().match;
     if (!now || !now.visit.length) { tracker?.waitForEmpty(); say(`Erkannt: ${dartName(e)}. Aufnahme vorbei, zieh die Darts.`); } else say(`Erkannt: ${dartName(e)}`);
   } else if (e.type === 'empty') {
     lastDart = null;
     // Darts gezogen, bevor drei gezählt wurden: Der Rest ging daneben.
-    if (e.darts && m.visit.length > 0) await act('POST', '/api/match/next');
+    if (e.darts && m.visit.length > 0) await play('/next');
     say('Board ist leer. Nächster Wurf.');
   }
 }
@@ -121,6 +121,7 @@ function render() {
 }
 const drawPad = () => {
   const s = current();
+  if (s && !s.board) { padBox.replaceChildren(el('h2', {}, 'Welches Board filmt die Kamera?'), boardList(s, chooseBoard)); return; }
   padBox.replaceChildren(s?.match ? pad(s, drawPad) : el('p', {}, 'Kein Spiel aktiv. ', el('a', { href: '/' }, 'Spiel starten')));
 };
 // Wer von Hand "Weiter" oder "Zurück" tippt, soll keine alten Darts doppelt gezählt bekommen.
