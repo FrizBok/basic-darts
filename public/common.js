@@ -12,8 +12,6 @@ export function el(tag, props = {}, ...children) {
 export const svg = (tag, props, ...children) => el(tag, { ...props, svg: true }, ...children);
 export const num = (v, digits = 1) => (v === null || v === undefined ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits }));
 export const dartName = (d) => !d ? '' : d.m === 0 ? '0' : d.n === 25 ? (d.m === 2 ? 'Bull' : '25') : `${['', 'D', 'T'][d.m - 1]}${d.n}`;
-/** Zeile mit den Darts, die zum Ausmachen nötig sind. Leer, wenn es noch keinen Weg gibt. */
-export const checkoutLine = (p) => el('p', { class: 'checkout' }, p.checkout && ['Checkout ', el('strong', {}, p.checkout.map(dartName).join('  '))]);
 export const COLORS = { rot: 'Rot', blau: 'Blau', gruen: 'Grün', lila: 'Lila', orange: 'Orange', gold: 'Gold' };
 export function gameName({ type, config }) {
   const legs = config.legs > 1 ? `, ${config.legs} Legs zum Sieg` : '';

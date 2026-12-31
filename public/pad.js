@@ -1,5 +1,5 @@
 // Punkteingabe: aktueller Spieler, drei Darts und das Tastenfeld.
-import { checkoutBar, dartCards, layout, steps, targetBoard } from './checkout.js';
+import { checkoutTiles } from './checkout.js';
 import { act, confirmButton, dartName, el, fold, gameName, markSymbol, unfold } from './common.js';
 
 let factor = 1, fixing = false;
@@ -29,11 +29,10 @@ export function pad(state, refresh, links = []) {
       m.throws > 0 && el('button', { type: 'button', onclick: startFix }, fixing ? 'Korrektur abbrechen' : 'Letzten Dart korrigieren'),
       links.map(([label, run]) => el('button', { type: 'button', onclick: () => { unfold('menu', false); run(); } }, label)),
       confirmButton('Spiel beenden', 'Wirklich beenden?', () => { unfold('menu', false); act('POST', '/api/match/end'); }, '')));
-  const way = p.checkout, kind = x01 ? layout() : 'leiste', score = el('p', { class: 'turn-score' }, String(x01 ? p.remaining : p.points));
-  const darts = el('ol', { class: 'slots', 'aria-label': 'Darts dieser Aufnahme' }, slots);
-  const head = el('section', { class: `turn t-${kind}` }, kind === 'board'
-    ? [el('div', {}, el('h1', {}, p.name), score, darts), way && el('div', { class: 'aim-box' }, targetBoard(way), steps(way))]
-    : [el('div', { class: 'turn-top' }, el('h1', {}, p.name), score), kind === 'karten' ? dartCards(m.visit, way) : darts]);
+  const head = el('section', { class: `turn ${x01 ? '' : 'plain-turn'}` },
+    el('div', { class: 'turn-top' }, el('h1', {}, p.name), el('ol', { class: 'slots', 'aria-label': 'Darts dieser Aufnahme' }, slots)),
+    el('p', { class: 'turn-score' }, String(x01 ? p.remaining : p.points)),
+    x01 && checkoutTiles(p.checkout));
   const others = m.players.length > 1 && el('ul', { class: 'others' }, m.players.map((o, i) => i !== m.current && el('li', {},
     el('span', {}, o.name), el('strong', {}, String(x01 ? o.remaining : o.points)), m.config.legs > 1 && el('small', {}, `${o.legs} Legs`))));
 
@@ -47,7 +46,7 @@ export function pad(state, refresh, links = []) {
       n === 25 ? key('0', () => hit(0), '', { 'aria-label': 'Kein Treffer' }) : key(`T${n}`, () => hit(n, 3), p.marks[n] >= 3 ? 'closed' : ''),
     ]));
 
-  return el('div', { class: `pad ${fixing ? 'fixing' : ''}` }, bar, head, x01 && kind === 'leiste' && checkoutBar(way),
+  return el('div', { class: `pad ${fixing ? 'fixing' : ''}` }, bar, head,
     fixing ? el('p', { class: 'fix-note', role: 'status' }, 'Tippe den richtigen Wert für den letzten Dart.') : others || el('span'),
     keys,
     el('div', { class: 'actions' },
